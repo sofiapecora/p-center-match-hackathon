@@ -98,7 +98,7 @@ class SiteCard(BaseModel):
 
 
 class Location(BaseModel):
-    """Parsed site location (placeholder: not used downstream yet)."""
+    """Parsed site location input."""
 
     raw: str
     kind: Literal["coordinates", "google_maps_link", "unparsed"]
@@ -117,6 +117,9 @@ class ChatResponse(BaseModel):
     documents: list[str]
     user_text: str | None
     location: Location | None = None
+    map_features: dict | None = Field(
+        default=None, description="Address, terrain, transport and services around the location (map tool)"
+    )
     sites: list[SiteCard] = Field(description="One card per hall/room/area")
     facility: SiteCard | None = Field(
         default=None, description="Facts about the facility as a whole (parking, lifts, toilets, ...)"
@@ -150,6 +153,13 @@ class VenueAnalysisResult(BaseModel):
 
     venue_summary: str
     sports: list[SportAssessment]
+
+
+class MapLocationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    location: str = Field(min_length=1, description="'lat,lng' or a Google Maps / OpenStreetMap link")
+    radius_m: int = Field(default=500, ge=50, le=5000)
 
 
 ChatResponse.model_rebuild()

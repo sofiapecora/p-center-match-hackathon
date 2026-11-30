@@ -3,7 +3,8 @@
 Run from the project root:  uv run python -m tests.test_tanos
 
 Verifies that the key + base URL in .env work and that the configured model is available,
-then lets you type prompts to the model. Press Enter on an empty line to exit.
+then lets you type prompts to the model. Type "/map <location>" to assess a location with the
+map tool (coordinates or a Google / OpenStreetMap link). Press Enter on an empty line to exit.
 """
 
 from __future__ import annotations
@@ -13,6 +14,9 @@ import sys
 
 import anthropic
 from dotenv import load_dotenv
+
+from backend.map_tool import assess_location
+from backend.schemas import MapLocationRequest
 
 load_dotenv()
 
@@ -78,11 +82,23 @@ def ask(prompt: str) -> str:
     return "".join(block.text for block in response.content if block.type == "text").strip()
 
 
+def run_map(location: str) -> None:
+    try:
+        result = assess_location(MapLocationRequest(location=location))
+    except Exception as e:
+        print(f"error: {e}")
+        return
+    print(f"model> {result.model_dump_json(indent=2)}")
+
+
 def prompt_loop() -> None:
     while True:
         prompt = input("\nyou> ").strip()
         if not prompt:
             return
+        if prompt.startswith("/map "):
+            run_map(prompt[len("/map "):].strip())
+            continue
         try:
             print(f"model> {ask(prompt)}")
         except anthropic.APIStatusError as e:

@@ -1,7 +1,6 @@
 """Site location input: a Google Maps link or plain coordinates -> lat/lon.
 
-Placeholder: parsing only, no network calls. Nothing downstream uses the location yet
-(planned: nearby sites, public transport, municipality lookup).
+Parsing only, no network calls. The map lookup for the location happens in chat_service.
 """
 
 from __future__ import annotations

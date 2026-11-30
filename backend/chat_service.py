@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 
 from backend.ingest.pipeline import InputFile, parse_inputs
 from backend.ingest.site_card import build_site_cards, card_to_venue_text
 from backend.location import parse_location
-from backend.schemas import ChatRequest, ChatResponse, PlanReport, VenueAnalysisRequest
+from backend.map_tool import analyze_location, location_text
+from backend.schemas import ChatRequest, ChatResponse, MapLocationRequest, PlanReport, VenueAnalysisRequest
+
+MAP_TIMEOUT_S = 60
 
 
 def _files(request: ChatRequest) -> list[InputFile]:
@@ -24,19 +28,42 @@ def _files(request: ChatRequest) -> list[InputFile]:
 
 def handle_chat(request: ChatRequest, use_cache: bool = True) -> ChatResponse:
     user_text = "\n".join(t.strip() for t in request.text if t.strip()) or None
+    location = parse_location(request.location)
+    warnings: list[str] = []
+    if location and location.note:
+        warnings.append(f"location: {location.note}")
+    map_features = _map_features(request.location, warnings)
     bundle = parse_inputs(_files(request), user_text, use_llm=request.use_llm, use_cache=use_cache)
-    response = bundle_to_response(bundle, user_text, analyze=request.analyze)
-    response.location = parse_location(request.location)
-    if response.location and response.location.note:
-        response.warnings.append(f"location: {response.location.note}")
+    response = bundle_to_response(bundle, user_text, analyze=request.analyze, map_features=map_features)
+    response.location = location
+    response.warnings.extend(warnings)
     return response
 
 
-def bundle_to_response(bundle, user_text: str | None, analyze: bool = False) -> ChatResponse:
+def _map_features(location: str | None, warnings: list[str]) -> dict | None:
+    if not location or not location.strip():
+        return None
+    executor = ThreadPoolExecutor(max_workers=1)
+    future = executor.submit(analyze_location, MapLocationRequest(location=location.strip()))
+    try:
+        return future.result(timeout=MAP_TIMEOUT_S)
+    except FutureTimeout:
+        warnings.append(f"map: no result within {MAP_TIMEOUT_S} s")
+        return {}
+    except Exception as e:  # the map lookup is optional; the documents are still parsed
+        warnings.append(f"map: {e}")
+        return None
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
+
+
+def bundle_to_response(bundle, user_text: str | None, analyze: bool = False,
+                       map_features: dict | None = None) -> ChatResponse:
     cards, facility, unassigned = build_site_cards(bundle.zones)
     response = ChatResponse(
         documents=[d.file for d in bundle.docs],
         user_text=user_text,
+        map_features=map_features,
         sites=cards,
         facility=facility,
         plan_reports=[PlanReport(file=r.file, page=r.page, report=r.report) for r in bundle.image_reports],
@@ -46,9 +73,13 @@ def bundle_to_response(bundle, user_text: str | None, analyze: bool = False) -> 
     if analyze and cards:
         from backend.venue_analysis import analyze_venue
 
+        def venue_text(card) -> str:
+            text = card_to_venue_text(card, facility)
+            return f"{text}\n\n{location_text(map_features)}" if map_features else text
+
         def run(card):
             try:
-                return card.name, analyze_venue(VenueAnalysisRequest(venue=card_to_venue_text(card, facility))), None
+                return card.name, analyze_venue(VenueAnalysisRequest(venue=venue_text(card))), None
             except Exception as e:  # analysis is optional; never lose the parsed data because of it
                 return card.name, None, f"venue analysis failed for {card.name}: {e}"
 
