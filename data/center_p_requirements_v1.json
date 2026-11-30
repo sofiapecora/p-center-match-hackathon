@@ -1,0 +1,6159 @@
+{
+ "_meta": {
+  "name": "Center P Match: sport requirements database",
+  "version": "v1.0",
+  "built": "2026-11-30",
+  "language": "English (Swedish quotes kept where useful)",
+  "purpose": "Single source the LLM reasons over. Code can also run the `gate` tests before the LLM sees anything.",
+  "how_to_use": [
+   "1. Build a site card (see site_card_schema). Mark unknown fields as null.",
+   "2. For each sport, run gate tests of records where use == 'gate' and gate.applies_if matches the site setting. Rules in `verdict_rules`.",
+   "3. Send the LLM the site card + the records of the surviving sports (use in gate/reason) + conflicts + still_missing + collaboration_model. Add `context` records only for finance questions.",
+   "4. The LLM must cite record ids (e.g. AR-ceiling-001). A validator should reject unknown ids and quoted numbers that do not match the record."
+  ],
+  "field_dictionary": {
+   "id": "unique, stable: SPORT-criterion-nnn",
+   "sport": "MG PB BO AR CA FD SH",
+   "discipline / format": "keep with every claim: a requirement may apply to one discipline or activity format only",
+   "criterion": "our field name; criterion_no maps it to the 15 Center P matching criteria (null = outside the 15)",
+   "value": "number, [L,W] list, object, text, or null when the source does not give a value",
+   "importance": "mandatory | preferred | not_assessed  (how strict the rule is)",
+   "evidence": "federation_verified | preliminary | missing  (how sure we are of the value). Nothing is federation_verified yet.",
+   "use": "gate (testable by code) | reason (LLM reads it for explanations and questions) | context (finance/background; omit from normal prompts)",
+   "setting": "indoor | outdoor | both | n.a. : where the record applies",
+   "gate": "machine-readable test: {site_field, op, value, strength hard|soft|unknown, applies_if}. ops: >=, ==, fits (free rectangle [L,W]), threshold_unknown",
+   "conditions": "free-text caveats",
+   "provenance": "page | derived_by_team | mixed_page_and_derived",
+   "origin": "seed (first extraction) | v1_page_recheck (added after re-reading the pages)"
+  },
+  "sources_read": {
+   "Plats för idrott (RF) sport pages": "all 7, re-read 2026-11-30",
+   "PDF guides (via seed)": "billiards guide, boule guide, archery guide, shooting guide, disc golf guide, minigolf planning guide",
+   "casting concept page": "https://plats-for-castingsport.framtidens-c-8840.chatgpt.site/",
+   "billiards federation facility page": "https://www.biljardforbundet.se/var-verksamhet/anlaggning",
+   "zip": "model guide, seasonal guide, seven sports, municipal source pack, English briefing, application, workbook"
+  },
+  "sources_not_read": [
+   "SäkB",
+   "Måttboken (not found online)",
+   "Fyrishov Halls A/B floor-plan PDF (parsed only for Hall B headline numbers)",
+   "casting concept annexes (PDF) and final report"
+  ],
+  "limits": [
+   "Plats för idrott says its pages are guidance, not a complete specification. Every value is 'preliminary' until a federation confirms it.",
+   "The data supports screening (go/no-go, shortlist, open questions), not a proven optimum.",
+   "Records for different formats of the same criterion are ALTERNATIVES, not cumulative (e.g. archery 30x15 training vs 40x20 competition)."
+  ]
+ },
+ "verdict_rules": {
+  "labels": [
+   "Worth investigating",
+   "More information needed",
+   "Not suitable under the stated requirements"
+  ],
+  "rules": [
+   "A failed HARD gate (mandatory requirement, value known on both sides, applies_if matches) -> 'Not suitable under the stated requirements' for that discipline/format.",
+   "An unknown site value for a HARD gate, or a gate with strength 'unknown' (threshold not published) -> 'More information needed'.",
+   "A failed SOFT gate (preferred requirement) -> not a hard fail: report 'below recommended' and, at most, 'More information needed'.",
+   "Sport-level verdict: use the best discipline/format that is not failed. If every relevant discipline fails -> Not suitable.",
+   "Importance (mandatory/preferred/not_assessed) is kept separate from evidence (federation_verified/preliminary/missing).",
+   "Never infer shooting disciplines, safety distances, noise limits, structural capacity or legal permissions from a broad facility label.",
+   "A combination needs its own check: safety separation, changeover, storage, accessibility, operating responsibility (see collaboration_model)."
+  ],
+  "worked_examples_with_this_file": {
+   "Site A (5 m ceiling, 40x30)": "no ceiling hard-fail for any sport; minigolf indoor 4 m ok; casting 7 m desirable is below recommended at 5 m; flying disc indoor ceiling unknown; shooting ceiling unknown",
+   "Site B (2.7 m ceiling)": "hard fails: archery (3.0) and boule (3.0); billiards 2.4 passes but below 2.75 m camera preference; minigolf (4 m preferred) and casting (7 m desirable) are 'below recommended', not 'not suitable'",
+   "Site C (ceiling unknown, dimensions unknown)": "all numeric hard gates -> More information needed"
+  }
+ },
+ "criteria_15": [
+  {
+   "no": 1,
+   "name": "Indoor or outdoor setting"
+  },
+  {
+   "no": 2,
+   "name": "Clear activity area (m²)"
+  },
+  {
+   "no": 3,
+   "name": "Clear length and width (m)"
+  },
+  {
+   "no": 4,
+   "name": "Clear ceiling height (m)"
+  },
+  {
+   "no": 5,
+   "name": "Surface"
+  },
+  {
+   "no": 6,
+   "name": "Safety space and separation"
+  },
+  {
+   "no": 7,
+   "name": "Sound and noise"
+  },
+  {
+   "no": 8,
+   "name": "Lighting"
+  },
+  {
+   "no": 9,
+   "name": "Ventilation"
+  },
+  {
+   "no": 10,
+   "name": "Accessibility"
+  },
+  {
+   "no": 11,
+   "name": "Installations and changeover"
+  },
+  {
+   "no": 12,
+   "name": "Storage and support spaces"
+  },
+  {
+   "no": 13,
+   "name": "Spectators"
+  },
+  {
+   "no": 14,
+   "name": "Times and season"
+  },
+  {
+   "no": 15,
+   "name": "Shared functions"
+  }
+ ],
+ "site_card_schema": {
+  "_note": "Fields the gate tests use as `site_field`. Every field should carry provenance: stated | derived_from_drawing | assumed | unknown. Unknown is a valid value and must trigger 'More information needed', never a guess.",
+  "fields": {
+   "setting": "indoor | outdoor | both | unknown",
+   "ceiling_height_m": "clear height in metres; the lowest clear height over the intended activity zone, not the nominal roof height",
+   "dimensions_m": "[length, width] of the whole hall or plot",
+   "reported_area_m2": "area as reported; INCLUDES support spaces for the test sites",
+   "usable_area_m2": "reported area minus support functions; if not given, derive and mark 'assumed'",
+   "clear_rectangle_m": "largest free rectangle [length, width] without columns or fixed obstacles; if unknown, use dimensions_m minus an assumed support strip and mark 'assumed'",
+   "max_clear_length_m": "longest free straight line of sight/throw in metres",
+   "water_access": "true | false | unknown (pool, lake, sea + jetty/platform)",
+   "obstacles": "columns, stairs, level changes",
+   "surface": "material, levelness, floor load if known",
+   "alterations": "what can be changed",
+   "parking": "capacity",
+   "available_hours": "when the space can be used",
+   "existing_users": "who uses it today"
+  }
+ },
+ "site_examples": {
+  "_note": "Fictional test inputs from the workbook plus the Fyrishov reference. null = unknown. Reported area includes support-function space (toilets, storage, entrances). No sport assignment is validated.",
+  "A": {
+   "name": "Main example",
+   "project": "conversion to sports use",
+   "setting": "indoor",
+   "reported_area_m2": 1200,
+   "dimensions_m": [
+    40,
+    30
+   ],
+   "ceiling_height_m": 5.0,
+   "obstacles": "none described",
+   "surface": "level concrete",
+   "alterations": "some possible, extent unassessed",
+   "parking": "available, capacity unassessed",
+   "other_technical": "unassessed"
+  },
+  "B": {
+   "name": "Lower ceiling",
+   "project": "conversion to sports use",
+   "setting": "indoor",
+   "reported_area_m2": 1200,
+   "dimensions_m": [
+    40,
+    30
+   ],
+   "ceiling_height_m": 2.7,
+   "obstacles": "none described",
+   "surface": "level concrete",
+   "alterations": "some possible, extent unassessed",
+   "parking": "available, capacity unassessed",
+   "other_technical": "unassessed"
+  },
+  "C": {
+   "name": "Missing information",
+   "project": "conversion to sports use",
+   "setting": "indoor",
+   "reported_area_m2": 1200,
+   "dimensions_m": null,
+   "ceiling_height_m": null,
+   "obstacles": null,
+   "surface": "level concrete",
+   "alterations": "some possible, extent unassessed",
+   "parking": "available, capacity unassessed",
+   "other_technical": "unassessed"
+  },
+  "reference_Fyrishov_HallB": {
+   "name": "Fyrishov Hall B, Uppsala (existing operational hall, not vacant)",
+   "setting": "indoor",
+   "dimensions_m": [
+    42,
+    21
+   ],
+   "ceiling_height_m": 9.9,
+   "surface": "sprung sports floor",
+   "source": "municipal source pack U3/U4",
+   "availability": "unknown",
+   "alterations": "unknown",
+   "note": "published dimensions are inputs, not approved matches; Hall A not yet structured"
+  }
+ },
+ "sports": {
+  "MG": {
+   "name": "Minigolf",
+   "swedish_name": "Bangolf",
+   "federation": {
+    "name": "Svenska Bangolfförbundet",
+    "contact_person": "Anders Olsson",
+    "email": "anders.olsson@bangolf.se",
+    "phone": "073-05 77 563",
+    "source": "workbook sheet 'Federation contacts'"
+   },
+   "page_contact": {
+    "name": "Lena Lindahl",
+    "email": "kansli@bangolf.se",
+    "phone": "073-047 75 57"
+   },
+   "source_page": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "summary": "Players use a putter to guide a ball through a course of 18 lanes into the hole. Four approved systems: felt, concrete, Europabana (EB), adventure golf; indoor and outdoor.",
+   "summary_source": "zip: Seven sports and federations briefing + Plats för idrott page",
+   "disciplines": [
+    {
+     "name": "Felt",
+     "setting": "both"
+    },
+    {
+     "name": "Europabana (EB)",
+     "setting": "both"
+    },
+    {
+     "name": "Concrete (betong)",
+     "setting": "both"
+    },
+    {
+     "name": "Adventure golf",
+     "setting": "both"
+    }
+   ],
+   "season_pattern_by_month": {
+    "Jan": "I",
+    "Feb": "I",
+    "Mar": "I",
+    "Apr": "B",
+    "May": "O",
+    "Jun": "O",
+    "Jul": "O",
+    "Aug": "O",
+    "Sep": "O",
+    "Oct": "B",
+    "Nov": "I",
+    "Dec": "I"
+   },
+   "support_spaces": {
+    "toilets": [
+     "recommended",
+     "toilet; accessible toilets"
+    ],
+    "storage": [
+     "recommended",
+     "clubs, balls, tools, machines"
+    ],
+    "changing_rooms": [
+     "recommended",
+     "simple changing rooms preferably"
+    ],
+    "kiosk_refreshments": [
+     "recommended",
+     "kiosk or café with seating"
+    ],
+    "meeting_area": [
+     "recommended",
+     "gathering place for meetings, prize ceremonies"
+    ],
+    "parking": [
+     "recommended",
+     "good parking"
+    ],
+    "public_transport": [
+     "recommended",
+     ""
+    ],
+    "spectator_areas": [
+     "recommended",
+     "possibility of spectator areas"
+    ],
+    "workshop": [
+     "not_stated",
+     "storage for machines is mentioned; no workshop"
+    ],
+    "secure_firearms_cabinet": [
+     "not_applicable",
+     ""
+    ],
+    "event_administration": [
+     "not_stated",
+     "meeting place used for prize ceremonies"
+    ],
+    "scoreboard": [
+     "recommended",
+     "fixed scoreboard with digital reporting"
+    ],
+    "streaming": [
+     "recommended",
+     "live-streaming and camera mounts"
+    ],
+    "power_outlets": [
+     "recommended",
+     ""
+    ],
+    "network": [
+     "recommended",
+     "stable network, online results"
+    ],
+    "_source": "Plats för idrott page for MG, section 'Stödjande ytor' (and examples); statuses are our reading of should/must wording"
+   },
+   "gate_index": [
+    {
+     "id": "MG-ceiling-001",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "ceiling_height_m >= 4.0",
+     "strength": "soft",
+     "discipline": "all systems",
+     "format": "indoor"
+    },
+    {
+     "id": "MG-area-001",
+     "applies_if": null,
+     "rule": "usable_area_m2 >= 500",
+     "strength": "hard",
+     "discipline": "Europabana (EB), 18 holes",
+     "format": "club/competition"
+    },
+    {
+     "id": "MG-area-002",
+     "applies_if": null,
+     "rule": "usable_area_m2 >= 1000",
+     "strength": "hard",
+     "discipline": "Felt (filt), 18 holes",
+     "format": "club/competition"
+    },
+    {
+     "id": "MG-area-003",
+     "applies_if": null,
+     "rule": "usable_area_m2 >= 1300",
+     "strength": "hard",
+     "discipline": "Concrete (betong), 18 holes",
+     "format": "club/competition"
+    },
+    {
+     "id": "MG-area-004",
+     "applies_if": null,
+     "rule": "usable_area_m2 >= 800",
+     "strength": "hard",
+     "discipline": "Adventure golf, 18 holes",
+     "format": "club/public"
+    }
+   ],
+   "record_count": 23
+  },
+  "PB": {
+   "name": "Pool and billiards",
+   "swedish_name": "Biljard",
+   "federation": {
+    "name": "Svenska Biljardförbundet",
+    "contact_person": "Andy Nettleton",
+    "email": "andy.nettleton@biljardforbundet.se",
+    "phone": null,
+    "source": "workbook sheet 'Federation contacts'"
+   },
+   "page_contact": {
+    "name": "Kansli",
+    "email": "info@biljardforbundet.se"
+   },
+   "source_page": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "summary": "Cue sports on a table: pool (pockets, 8-ball/9-ball), snooker (pockets, larger table) and carom (no pockets). All club billiards is indoors.",
+   "summary_source": "zip: Seven sports and federations briefing + Plats för idrott page",
+   "disciplines": [
+    {
+     "name": "pool",
+     "setting": "indoor"
+    },
+    {
+     "name": "snooker",
+     "setting": "indoor"
+    },
+    {
+     "name": "carom",
+     "setting": "indoor"
+    }
+   ],
+   "season_pattern_by_month": {
+    "Jan": "I",
+    "Feb": "I",
+    "Mar": "I",
+    "Apr": "I",
+    "May": "I",
+    "Jun": "I",
+    "Jul": "I",
+    "Aug": "I",
+    "Sep": "I",
+    "Oct": "I",
+    "Nov": "I",
+    "Dec": "I"
+   },
+   "support_spaces": {
+    "toilets": [
+     "conditional",
+     "count by size; RWC required if disability-sport programme"
+    ],
+    "storage": [
+     "recommended",
+     "storage/office/meeting room; cue lockers"
+    ],
+    "changing_rooms": [
+     "optional",
+     "space for changing can be in the meeting/storage room"
+    ],
+    "kiosk_refreshments": [
+     "recommended",
+     "kiosk/café"
+    ],
+    "meeting_area": [
+     "recommended",
+     "club room / meeting room"
+    ],
+    "parking": [
+     "recommended",
+     ""
+    ],
+    "public_transport": [
+     "recommended",
+     ""
+    ],
+    "spectator_areas": [
+     "recommended",
+     "at least 3 m from the table"
+    ],
+    "workshop": [
+     "not_stated",
+     ""
+    ],
+    "secure_firearms_cabinet": [
+     "not_applicable",
+     ""
+    ],
+    "event_administration": [
+     "recommended",
+     "calm workspace for competition management"
+    ],
+    "scoreboard": [
+     "required",
+     "one per table"
+    ],
+    "streaming": [
+     "optional",
+     "cameras above tables need ceiling 2.75 m or more; lights must not block them"
+    ],
+    "power_outlets": [
+     "conditional",
+     "220 V near each carom table (heated)"
+    ],
+    "network": [
+     "not_stated",
+     ""
+    ],
+    "_source": "Plats för idrott page for PB, section 'Stödjande ytor' (and examples); statuses are our reading of should/must wording"
+   },
+   "gate_index": [
+    {
+     "id": "PB-setting-001",
+     "applies_if": null,
+     "rule": "setting == indoor",
+     "strength": "hard",
+     "discipline": "all (pool, snooker, carom)",
+     "format": "club"
+    },
+    {
+     "id": "PB-ceiling-001",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "ceiling_height_m >= 2.4",
+     "strength": "hard",
+     "discipline": "all",
+     "format": "club"
+    },
+    {
+     "id": "PB-ceiling-002",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "ceiling_height_m >= 2.75",
+     "strength": "soft",
+     "discipline": "all",
+     "format": "streaming/competition"
+    }
+   ],
+   "record_count": 30
+  },
+  "BO": {
+   "name": "Pétanque and boule",
+   "swedish_name": "Boule",
+   "federation": {
+    "name": "Svenska Bouleförbundet",
+    "contact_person": "Tommy Gustafsson",
+    "email": "tommy.gustafsson@svenskboule.se",
+    "phone": "072-0853126",
+    "source": "workbook sheet 'Federation contacts'"
+   },
+   "page_contact": {
+    "name": "Kansli",
+    "email": "kansli@svenskboule.se",
+    "phone": "08-699 64 60"
+   },
+   "source_page": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "summary": "Players throw metal balls toward a small jack (lille) and try to land closest. Singles, doubles, triples. Hard gravel surface, indoors or outdoors.",
+   "summary_source": "zip: Seven sports and federations briefing + Plats för idrott page",
+   "disciplines": [
+    {
+     "name": "pétanque",
+     "setting": "both"
+    }
+   ],
+   "season_pattern_by_month": {
+    "Jan": "I",
+    "Feb": "I",
+    "Mar": "I",
+    "Apr": "B",
+    "May": "O",
+    "Jun": "O",
+    "Jul": "O",
+    "Aug": "O",
+    "Sep": "B",
+    "Oct": "B",
+    "Nov": "I",
+    "Dec": "I"
+   },
+   "support_spaces": {
+    "toilets": [
+     "conditional",
+     "count by size; RWC required if disability-sport programme"
+    ],
+    "storage": [
+     "recommended",
+     "storage/office/meeting; space for players' boules"
+    ],
+    "changing_rooms": [
+     "optional",
+     "space for changing can be in the meeting room"
+    ],
+    "kiosk_refreshments": [
+     "recommended",
+     "kiosk/café"
+    ],
+    "meeting_area": [
+     "recommended",
+     "meeting room for leaders and boards"
+    ],
+    "parking": [
+     "recommended",
+     ""
+    ],
+    "public_transport": [
+     "recommended",
+     ""
+    ],
+    "spectator_areas": [
+     "recommended",
+     "well outside courts and ball stops"
+    ],
+    "workshop": [
+     "not_stated",
+     ""
+    ],
+    "secure_firearms_cabinet": [
+     "not_applicable",
+     ""
+    ],
+    "event_administration": [
+     "recommended",
+     "calm room for competition management"
+    ],
+    "scoreboard": [
+     "recommended",
+     "score marker per court (0-13) placed outside the play area"
+    ],
+    "streaming": [
+     "not_stated",
+     ""
+    ],
+    "power_outlets": [
+     "not_stated",
+     ""
+    ],
+    "network": [
+     "not_stated",
+     ""
+    ],
+    "_source": "Plats för idrott page for BO, section 'Stödjande ytor' (and examples); statuses are our reading of should/must wording"
+   },
+   "gate_index": [
+    {
+     "id": "BO-area-001",
+     "applies_if": null,
+     "rule": "clear_rectangle_m fits [4, 15]",
+     "strength": "soft",
+     "discipline": "pétanque",
+     "format": "competition piste"
+    },
+    {
+     "id": "BO-area-002",
+     "applies_if": null,
+     "rule": "clear_rectangle_m fits [3, 12]",
+     "strength": "hard",
+     "discipline": "pétanque",
+     "format": "minimum piste"
+    },
+    {
+     "id": "BO-ceiling-001",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "ceiling_height_m >= 3.0",
+     "strength": "hard",
+     "discipline": "pétanque",
+     "format": "indoor"
+    },
+    {
+     "id": "BO-ceiling-002",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "ceiling_height_m >= 5.0",
+     "strength": "soft",
+     "discipline": "pétanque",
+     "format": "indoor"
+    }
+   ],
+   "record_count": 17,
+   "attachments": [
+    "https://www.svenskboule.se/download/18.3fd9dae918529fae1a4298ae/1671621515925/Anl%C3%A4gga%20boulebana.pdf"
+   ]
+  },
+  "AR": {
+   "name": "Archery",
+   "swedish_name": "Bågskytte",
+   "federation": {
+    "name": "Svenska Bågskytteförbundet",
+    "contact_person": "Susanne Lundgren",
+    "email": "susanne.lundgren@bagskytte.se",
+    "phone": "073-839 51 13",
+    "source": "workbook sheet 'Federation contacts'"
+   },
+   "page_contact": {
+    "name": "Svenska Bågskytteförbundet",
+    "email": "sbf@bagskytte.se"
+   },
+   "source_page": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "summary": "Target archery indoors or outdoors, plus field and 3D courses in terrain. Bow styles: recurve, compound, barebow, longbow, traditional. Safety drives the layout.",
+   "summary_source": "zip: Seven sports and federations briefing + Plats för idrott page",
+   "disciplines": [
+    {
+     "name": "target archery, purpose-built hall",
+     "setting": "indoor"
+    },
+    {
+     "name": "target archery, existing sports hall",
+     "setting": "indoor"
+    },
+    {
+     "name": "target archery, outdoor",
+     "setting": "outdoor"
+    },
+    {
+     "name": "field and 3D",
+     "setting": "outdoor"
+    }
+   ],
+   "season_pattern_by_month": {
+    "Jan": "I",
+    "Feb": "I",
+    "Mar": "I",
+    "Apr": "B",
+    "May": "O",
+    "Jun": "O",
+    "Jul": "O",
+    "Aug": "O",
+    "Sep": "B",
+    "Oct": "B",
+    "Nov": "I",
+    "Dec": "I"
+   },
+   "support_spaces": {
+    "toilets": [
+     "required",
+     "incl. accessible WC"
+    ],
+    "storage": [
+     "required",
+     "for bows and material"
+    ],
+    "changing_rooms": [
+     "required",
+     "changing room or cloakroom"
+    ],
+    "kiosk_refreshments": [
+     "recommended",
+     "café or social area for parents and participants"
+    ],
+    "meeting_area": [
+     "recommended",
+     "extra space for movement and gathering"
+    ],
+    "parking": [
+     "recommended",
+     ""
+    ],
+    "public_transport": [
+     "recommended",
+     ""
+    ],
+    "spectator_areas": [
+     "optional",
+     "Mjölby example has seating for parents"
+    ],
+    "workshop": [
+     "recommended",
+     "repair workshop area"
+    ],
+    "secure_firearms_cabinet": [
+     "not_applicable",
+     ""
+    ],
+    "event_administration": [
+     "not_stated",
+     "Mjölby has a conference area"
+    ],
+    "scoreboard": [
+     "not_stated",
+     ""
+    ],
+    "streaming": [
+     "optional",
+     "Mjölby has a filming area for technique training"
+    ],
+    "power_outlets": [
+     "not_stated",
+     ""
+    ],
+    "network": [
+     "not_stated",
+     ""
+    ],
+    "_source": "Plats för idrott page for AR, section 'Stödjande ytor' (and examples); statuses are our reading of should/must wording"
+   },
+   "gate_index": [
+    {
+     "id": "AR-area-001",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "clear_rectangle_m fits [30, 15]",
+     "strength": "hard",
+     "discipline": "target archery",
+     "format": "training, existing sports hall"
+    },
+    {
+     "id": "AR-area-002",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "clear_rectangle_m fits [40, 20]",
+     "strength": "hard",
+     "discipline": "target archery",
+     "format": "competition, existing sports hall"
+    },
+    {
+     "id": "AR-area-003",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "clear_rectangle_m fits [25, 12]",
+     "strength": "soft",
+     "discipline": "target archery",
+     "format": "dedicated hall, 12 archers at 18 m"
+    },
+    {
+     "id": "AR-ceiling-001",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "ceiling_height_m >= 3.0",
+     "strength": "hard",
+     "discipline": "target archery",
+     "format": "indoor"
+    },
+    {
+     "id": "AR-area-004",
+     "applies_if": {
+      "setting": "outdoor"
+     },
+     "rule": "clear_rectangle_m fits [120, 90]",
+     "strength": "hard",
+     "discipline": "target archery",
+     "format": "outdoor competition"
+    },
+    {
+     "id": "AR-area-005",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "clear_rectangle_m fits [25, 10]",
+     "strength": "soft",
+     "discipline": "target archery",
+     "format": "indoor training, 12 archers at 18 m"
+    },
+    {
+     "id": "AR-area-006",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "clear_rectangle_m fits [40, 20]",
+     "strength": "hard",
+     "discipline": "target archery",
+     "format": "existing sports hall"
+    }
+   ],
+   "record_count": 23
+  },
+  "CA": {
+   "name": "Casting sport",
+   "swedish_name": "Casting och flugkastning",
+   "federation": {
+    "name": "Svenska Castingförbundet",
+    "contact_person": "Lise-Lotte Janson",
+    "email": "Liselotte.Janson@casting.rf.se",
+    "phone": "070-8221271",
+    "source": "workbook sheet 'Federation contacts'"
+   },
+   "page_contact": {
+    "name": "Lise-Lotte Janson (Sakkunnig anläggningsfrågor)",
+    "email": "liselotte.janson@casting.rf.se",
+    "phone": "0708221271",
+    "also": "casting@casting.rf.se (concept page)"
+   },
+   "source_page": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "summary": "Casting (land: accuracy and distance with fly, spinning and multiplier gear; grass or indoor hall) and fly casting (usually on water). Weights 7.5 g and 18 g or artificial flies.",
+   "summary_source": "zip: Seven sports and federations briefing + Plats för idrott page",
+   "disciplines": [
+    {
+     "name": "casting precision (land)",
+     "setting": "both"
+    },
+    {
+     "name": "casting distance (land)",
+     "setting": "both: outdoor preferred; indoor needs 10-11 m ceiling"
+    },
+    {
+     "name": "fly casting (water)",
+     "setting": "outdoor/water"
+    }
+   ],
+   "season_pattern_by_month": {
+    "Jan": "I",
+    "Feb": "I",
+    "Mar": "B",
+    "Apr": "B",
+    "May": "O",
+    "Jun": "O",
+    "Jul": "O",
+    "Aug": "O",
+    "Sep": "B",
+    "Oct": "B",
+    "Nov": "I",
+    "Dec": "I"
+   },
+   "support_spaces": {
+    "toilets": [
+     "recommended",
+     "accessible toilets close to the facility"
+    ],
+    "storage": [
+     "recommended",
+     "lockers and storage; size depends on scale"
+    ],
+    "changing_rooms": [
+     "recommended",
+     "accessible changing rooms for men and women"
+    ],
+    "kiosk_refreshments": [
+     "not_stated",
+     "concept page: simple serving, no permanent café (medium)"
+    ],
+    "meeting_area": [
+     "not_stated",
+     "concept page: room for 15-25 people (medium)"
+    ],
+    "parking": [
+     "not_stated",
+     "concept page: 15-30 spaces (medium)"
+    ],
+    "public_transport": [
+     "not_stated",
+     ""
+    ],
+    "spectator_areas": [
+     "not_stated",
+     "concept page: movable seating for 50-100 (medium)"
+    ],
+    "workshop": [
+     "not_stated",
+     ""
+    ],
+    "secure_firearms_cabinet": [
+     "not_applicable",
+     ""
+    ],
+    "event_administration": [
+     "optional",
+     "concept page: meeting room can act as competition secretariat (medium)"
+    ],
+    "scoreboard": [
+     "not_stated",
+     ""
+    ],
+    "streaming": [
+     "not_stated",
+     ""
+    ],
+    "power_outlets": [
+     "optional",
+     "concept page: fixed power and basic lighting (medium)"
+    ],
+    "network": [
+     "optional",
+     "concept page: wireless network (medium)"
+    ],
+    "_source": "Plats för idrott page for CA, section 'Stödjande ytor' (and examples); statuses are our reading of should/must wording"
+   },
+   "gate_index": [
+    {
+     "id": "CA-ceiling-001",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "ceiling_height_m >= 7",
+     "strength": "soft",
+     "discipline": "casting precision",
+     "format": "indoor"
+    },
+    {
+     "id": "CA-area-001",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "clear_rectangle_m fits [40, 20]",
+     "strength": "soft",
+     "discipline": "casting",
+     "format": "indoor"
+    },
+    {
+     "id": "CA-area-002",
+     "applies_if": {
+      "setting": "outdoor"
+     },
+     "rule": "clear_rectangle_m fits [100, 60]",
+     "strength": "hard",
+     "discipline": "casting distance",
+     "format": "outdoor complete course"
+    },
+    {
+     "id": "CA-setting-001",
+     "applies_if": null,
+     "rule": "water_access == True",
+     "strength": "hard",
+     "discipline": "fly casting",
+     "format": "accuracy / spey"
+    },
+    {
+     "id": "CA-ceiling-002",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "ceiling_height_m >= 10",
+     "strength": "soft",
+     "discipline": "casting distance",
+     "format": "indoor"
+    }
+   ],
+   "record_count": 15
+  },
+  "FD": {
+   "name": "Flying disc sports",
+   "swedish_name": "Frisbeesport",
+   "federation": {
+    "name": "Svenska Frisbeesportförbundet",
+    "contact_person": "Tomas Burvall",
+    "email": "tomas.burvall@frisbeesport.se",
+    "phone": "070-926 5927",
+    "source": "workbook sheet 'Federation contacts'"
+   },
+   "page_contact": {
+    "name": "Tomas Burvall (Generalsekreterare)",
+    "email": "kansliet@frisbeesport.se",
+    "phone": "070-926 59 27"
+   },
+   "source_page": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "summary": "Umbrella for disc sports: disc golf (outdoor), ultimate (field, indoors in winter), allround (multi-event incl. SCF, distance, accuracy, discathon, double disc court, freestyle), guts.",
+   "summary_source": "zip: Seven sports and federations briefing + Plats för idrott page",
+   "disciplines": [
+    {
+     "name": "ultimate",
+     "setting": "both"
+    },
+    {
+     "name": "disc golf",
+     "setting": "outdoor"
+    },
+    {
+     "name": "allround",
+     "setting": "outdoor"
+    },
+    {
+     "name": "double disc court / guts / freestyle / precision",
+     "setting": "setting not stated"
+    }
+   ],
+   "season_pattern_by_month": {
+    "Jan": "B",
+    "Feb": "B",
+    "Mar": "B",
+    "Apr": "B",
+    "May": "O",
+    "Jun": "O",
+    "Jul": "O",
+    "Aug": "O",
+    "Sep": "B",
+    "Oct": "B",
+    "Nov": "B",
+    "Dec": "B"
+   },
+   "support_spaces": {
+    "toilets": [
+     "recommended",
+     "disc golf: toilet if no fitness centre nearby; ultimate/allround: as for grass-pitch sports"
+    ],
+    "storage": [
+     "not_stated",
+     ""
+    ],
+    "changing_rooms": [
+     "recommended",
+     "disc golf: ideally 2+ changing rooms incl. showers; ultimate/allround: as for grass-pitch sports"
+    ],
+    "kiosk_refreshments": [
+     "not_stated",
+     ""
+    ],
+    "meeting_area": [
+     "recommended",
+     "seating and social areas (disc golf); clubhouse (ultimate/allround)"
+    ],
+    "parking": [
+     "recommended",
+     "good competition venues have plenty of parking"
+    ],
+    "public_transport": [
+     "recommended",
+     "good competition venues have public-transport links"
+    ],
+    "spectator_areas": [
+     "not_stated",
+     ""
+    ],
+    "workshop": [
+     "not_stated",
+     ""
+    ],
+    "secure_firearms_cabinet": [
+     "not_applicable",
+     ""
+    ],
+    "event_administration": [
+     "not_stated",
+     ""
+    ],
+    "scoreboard": [
+     "not_stated",
+     ""
+    ],
+    "streaming": [
+     "not_stated",
+     ""
+    ],
+    "power_outlets": [
+     "not_stated",
+     ""
+    ],
+    "network": [
+     "not_stated",
+     ""
+    ],
+    "other": [
+     "drinking water (disc golf)",
+     "waste bin (disc golf)"
+    ],
+    "_source": "Plats för idrott page for FD, section 'Stödjande ytor' (and examples); statuses are our reading of should/must wording"
+   },
+   "gate_index": [
+    {
+     "id": "FD-area-001",
+     "applies_if": {
+      "setting": "outdoor"
+     },
+     "rule": "clear_rectangle_m fits [100, 37]",
+     "strength": "hard",
+     "discipline": "ultimate",
+     "format": "outdoor 7v7"
+    },
+    {
+     "id": "FD-area-002",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "clear_rectangle_m fits [40, 20]",
+     "strength": "hard",
+     "discipline": "ultimate",
+     "format": "indoor (winter)"
+    },
+    {
+     "id": "FD-area-003",
+     "applies_if": {
+      "setting": "outdoor"
+     },
+     "rule": "clear_rectangle_m fits [100, 100]",
+     "strength": "hard",
+     "discipline": "allround (SCF = Self Caught Flight)",
+     "format": "competition"
+    },
+    {
+     "id": "FD-setting-001",
+     "applies_if": null,
+     "rule": "setting == outdoor",
+     "strength": "hard",
+     "discipline": "disc golf",
+     "format": "course"
+    },
+    {
+     "id": "FD-ceiling-001",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "ceiling_height_m threshold_unknown None",
+     "strength": "unknown",
+     "discipline": "ultimate",
+     "format": "indoor (winter)"
+    },
+    {
+     "id": "FD-length-event-001",
+     "applies_if": {
+      "setting": "outdoor"
+     },
+     "rule": "clear_rectangle_m fits [150, 100]",
+     "strength": "soft",
+     "discipline": "allround",
+     "format": "competition"
+    }
+   ],
+   "record_count": 26,
+   "extra_contacts": [
+    {
+     "federation": "Svenska Discgolfförbundet",
+     "contact": "Mattias Nilsson (verksamhetsutvecklare)",
+     "email": "mattias.nilsson@svenskdiscgolf.se"
+    },
+    {
+     "federation": "Svenska Ultimateförbundet",
+     "site": "https://www.svenskultimate.se/"
+    },
+    {
+     "federation": "Svenska Discsportförbundet Allround",
+     "site": "https://sdfa.se/"
+    }
+   ]
+  },
+  "SH": {
+   "name": "Shooting sports",
+   "swedish_name": "Skyttesport",
+   "federation": {
+    "name": "Svenska Skyttesportförbundet",
+    "contact_person": "Björn Bergström",
+    "email": "bjorn.bergstrom@skyttesport.se",
+    "phone": "08-699 63 69",
+    "source": "workbook sheet 'Federation contacts'"
+   },
+   "page_contact": {
+    "name": "Björn Bergström (Anläggningsrådgivare)",
+    "email": "bjorn.bergstrom@skyttesport.se",
+    "phone": "08-6996370"
+   },
+   "source_page": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "summary": "Rifle and pistol on ranges (indoors at 10/25/50 m, outdoors up to 300 m) plus clay-target and moving-target shooting. Discipline-specific safety assessment always needed.",
+   "summary_source": "zip: Seven sports and federations briefing + Plats för idrott page",
+   "disciplines": [
+    {
+     "name": "air rifle / air pistol 10 m",
+     "setting": "indoor"
+    },
+    {
+     "name": "rifle / pistol 25 and 50 m",
+     "setting": "indoor (fully bullet-proofed) or outdoor"
+    },
+    {
+     "name": "rifle 300 m, clay target, hunting target",
+     "setting": "outdoor"
+    }
+   ],
+   "season_pattern_by_month": {
+    "Jan": "B",
+    "Feb": "B",
+    "Mar": "B",
+    "Apr": "B",
+    "May": "B",
+    "Jun": "B",
+    "Jul": "B",
+    "Aug": "B",
+    "Sep": "B",
+    "Oct": "B",
+    "Nov": "B",
+    "Dec": "B"
+   },
+   "support_spaces": {
+    "toilets": [
+     "recommended",
+     "count by size"
+    ],
+    "storage": [
+     "recommended",
+     "equipment, target material, space for weapon cabinet"
+    ],
+    "changing_rooms": [
+     "conditional",
+     "for two squads, men/women/gender-neutral accessible; required if used for competitions"
+    ],
+    "kiosk_refreshments": [
+     "recommended",
+     "also income at competitions"
+    ],
+    "meeting_area": [
+     "recommended",
+     "assembly room: prize ceremonies, meetings, training, café"
+    ],
+    "parking": [
+     "recommended",
+     ""
+    ],
+    "public_transport": [
+     "recommended",
+     ""
+    ],
+    "spectator_areas": [
+     "conditional",
+     "public area required for competitions; zone B behind the firing line"
+    ],
+    "workshop": [
+     "not_stated",
+     ""
+    ],
+    "secure_firearms_cabinet": [
+     "recommended",
+     "avoids transporting weapons; alarm requirements apply if present; range is not a public space"
+    ],
+    "event_administration": [
+     "recommended",
+     "secretariat 10-15 m2 (guide); range-officer booth with microphone"
+    ],
+    "scoreboard": [
+     "recommended",
+     "electronic targets with movable monitors"
+    ],
+    "streaming": [
+     "not_stated",
+     ""
+    ],
+    "power_outlets": [
+     "conditional",
+     "electricity is a must for competitions"
+    ],
+    "network": [
+     "conditional",
+     "Wi-Fi for competitions"
+    ],
+    "_source": "Plats för idrott page for SH, section 'Stödjande ytor' (and examples); statuses are our reading of should/must wording"
+   },
+   "gate_index": [
+    {
+     "id": "SH-range-length-001",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "max_clear_length_m >= 10",
+     "strength": "hard",
+     "discipline": "air rifle / air pistol 10 m",
+     "format": "indoor"
+    },
+    {
+     "id": "SH-ceiling-001",
+     "applies_if": {
+      "setting": "indoor"
+     },
+     "rule": "ceiling_height_m threshold_unknown None",
+     "strength": "unknown",
+     "discipline": "all",
+     "format": "indoor"
+    }
+   ],
+   "record_count": 34
+  }
+ },
+ "records": [
+  {
+   "id": "PB-setting-001",
+   "sport": "PB",
+   "discipline": "all (pool, snooker, carom)",
+   "format": "club",
+   "criterion": "setting",
+   "criterion_no": 1,
+   "label": "Indoor/outdoor setting",
+   "value": "indoor",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "setting",
+    "op": "==",
+    "value": "indoor",
+    "strength": "hard"
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": null,
+   "quote_sv": "All biljard i föreningsregi sker inomhus",
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-ceiling-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "ceiling_height_min_m",
+   "criterion_no": 4,
+   "label": "Clear ceiling height (minimum)",
+   "value": 2.4,
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "ceiling_height_m",
+    "op": ">=",
+    "value": 2.4,
+    "strength": "hard",
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-ceiling-002",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "streaming/competition",
+   "criterion": "ceiling_height_min_m",
+   "criterion_no": 4,
+   "label": "Clear ceiling height (minimum)",
+   "value": 2.75,
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "ceiling_height_m",
+    "op": ">=",
+    "value": 2.75,
+    "strength": "soft",
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": "for cameras above tables",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-table-001",
+   "sport": "PB",
+   "discipline": "pool (9-ft)",
+   "format": "club",
+   "criterion": "table_playing_surface_m",
+   "criterion_no": 3,
+   "label": "table playing surface m",
+   "value": [
+    2.54,
+    1.27
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "playing surface only; outer frame is larger. Table weight ~500-600 kg",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-table-002",
+   "sport": "PB",
+   "discipline": "snooker (12-ft)",
+   "format": "club",
+   "criterion": "table_playing_surface_m",
+   "criterion_no": 3,
+   "label": "table playing surface m",
+   "value": [
+    3.56,
+    1.78
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "weight ~1250-1500 kg, check floor load",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-table-003",
+   "sport": "PB",
+   "discipline": "carom",
+   "format": "club",
+   "criterion": "table_playing_surface_m",
+   "criterion_no": 3,
+   "label": "table playing surface m",
+   "value": [
+    2.84,
+    1.42
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "heated tables need 220 V outlet; weight ~1100-1200 kg",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-clearance-table-to-wall-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "clearance_table_to_wall_m",
+   "criterion_no": 6,
+   "label": "clearance table to wall m",
+   "value": 2.0,
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "also applies to columns",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-clearance-between-tables-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "clearance_between_tables_m",
+   "criterion_no": 6,
+   "label": "clearance between tables m",
+   "value": 1.5,
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "more for snooker",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-light-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "lighting_lux",
+   "criterion_no": 8,
+   "label": "Lighting (lux)",
+   "value": [
+    520,
+    5000
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "windows must be coverable; no sunlight on tables",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-spectator-distance-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "competition",
+   "criterion": "spectator_distance_m",
+   "criterion_no": 13,
+   "label": "spectator distance m",
+   "value": 3.0,
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-area-001",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "training, existing sports hall",
+   "criterion": "clear_area_m",
+   "criterion_no": 2,
+   "label": "Clear activity area (L x W)",
+   "value": [
+    30,
+    15
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     30,
+     15
+    ],
+    "strength": "hard",
+    "note": "Free rectangle length x width in metres; rotation allowed",
+    "applies_if": {
+     "setting": "indoor"
+    },
+    "alternative_group": "AR-indoor-hall-size",
+    "alternative_note": "Alternatives by activity format (training in existing hall 30x15, competition 40x20, dedicated hall free area 25x12, FAQ 25x10-12). Evaluate against the format the user intends; see conflict C1."
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-area-002",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "competition, existing sports hall",
+   "criterion": "clear_area_m",
+   "criterion_no": 2,
+   "label": "Clear activity area (L x W)",
+   "value": [
+    40,
+    20
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     40,
+     20
+    ],
+    "strength": "hard",
+    "note": "Free rectangle length x width in metres; rotation allowed",
+    "applies_if": {
+     "setting": "indoor"
+    },
+    "alternative_group": "AR-indoor-hall-size",
+    "alternative_note": "Alternatives by activity format (training in existing hall 30x15, competition 40x20, dedicated hall free area 25x12, FAQ 25x10-12). Evaluate against the format the user intends; see conflict C1."
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-area-003",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "dedicated hall, 12 archers at 18 m",
+   "criterion": "building_and_free_area_m",
+   "criterion_no": 2,
+   "label": "building and free area m",
+   "value": {
+    "building": [
+     30,
+     16
+    ],
+    "free": [
+     25,
+     12
+    ]
+   },
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     25,
+     12
+    ],
+    "strength": "soft",
+    "note": "free area inside a dedicated archery hall",
+    "applies_if": {
+     "setting": "indoor"
+    },
+    "alternative_group": "AR-indoor-hall-size",
+    "alternative_note": "Alternatives by activity format (training in existing hall 30x15, competition 40x20, dedicated hall free area 25x12, FAQ 25x10-12). Evaluate against the format the user intends; see conflict C1."
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-ceiling-001",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "indoor",
+   "criterion": "ceiling_height_min_m",
+   "criterion_no": 4,
+   "label": "Clear ceiling height (minimum)",
+   "value": 3.0,
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "ceiling_height_m",
+    "op": ">=",
+    "value": 3.0,
+    "strength": "hard",
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-obstacles-001",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "indoor",
+   "criterion": "obstacles",
+   "criterion_no": 6,
+   "label": "obstacles",
+   "value": "no columns in sight line between shooting line and targets",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-area-004",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "outdoor competition",
+   "criterion": "clear_area_m",
+   "criterion_no": 2,
+   "label": "Clear activity area (L x W)",
+   "value": [
+    120,
+    90
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "outdoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     120,
+     90
+    ],
+    "strength": "hard",
+    "note": "Free rectangle length x width in metres; rotation allowed",
+    "applies_if": {
+     "setting": "outdoor"
+    }
+   },
+   "conditions": "smaller works for training; flat grass",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-support-spaces-001",
+   "sport": "AR",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "support_spaces",
+   "criterion_no": 12,
+   "label": "Support spaces",
+   "value": [
+    "toilets incl. accessible WC",
+    "changing room or cloakroom",
+    "storage for bows"
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-sharing-partners-named-001",
+   "sport": "AR",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "sharing_partners_named",
+   "criterion_no": 15,
+   "label": "Sports named as sharing partners",
+   "value": [
+    "boule",
+    "dance",
+    "wrestling",
+    "shooting"
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "BO-area-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "competition piste",
+   "criterion": "piste_m",
+   "criterion_no": 2,
+   "label": "Piste size (L x W)",
+   "value": [
+    4,
+    15
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "both",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     4,
+     15
+    ],
+    "strength": "soft",
+    "note": "Free rectangle length x width in metres; rotation allowed",
+    "alternative_group": "BO-piste-size",
+    "alternative_note": "Minimum piste 3x12 m (hard) vs competition piste 4x15 m (preferred)."
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "BO-area-002",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "minimum piste",
+   "criterion": "piste_m",
+   "criterion_no": 2,
+   "label": "Piste size (L x W)",
+   "value": [
+    3,
+    12
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "both",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     3,
+     12
+    ],
+    "strength": "hard",
+    "note": "Free rectangle length x width in metres; rotation allowed",
+    "alternative_group": "BO-piste-size",
+    "alternative_note": "Minimum piste 3x12 m (hard) vs competition piste 4x15 m (preferred)."
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "BO-ceiling-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "indoor",
+   "criterion": "ceiling_height_min_m",
+   "criterion_no": 4,
+   "label": "Clear ceiling height (minimum)",
+   "value": 3.0,
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "ceiling_height_m",
+    "op": ">=",
+    "value": 3.0,
+    "strength": "hard",
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "BO-ceiling-002",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "indoor",
+   "criterion": "ceiling_height_min_m",
+   "criterion_no": 4,
+   "label": "Clear ceiling height (minimum)",
+   "value": 5.0,
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "ceiling_height_m",
+    "op": ">=",
+    "value": 5.0,
+    "strength": "soft",
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "BO-surface-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "indoor",
+   "criterion": "surface",
+   "criterion_no": 5,
+   "label": "surface",
+   "value": "hard floor with ~2 cm stone dust glued on (or full gravel build)",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "gravel must be watered indoors to avoid dust; affects ventilation and neighbouring uses",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "MG-ceiling-001",
+   "sport": "MG",
+   "discipline": "all systems",
+   "format": "indoor",
+   "criterion": "ceiling_height_min_m",
+   "criterion_no": 4,
+   "label": "Clear ceiling height (minimum)",
+   "value": 4.0,
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "ceiling_height_m",
+    "op": ">=",
+    "value": 4.0,
+    "strength": "soft",
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "MG-light-001",
+   "sport": "MG",
+   "discipline": "all systems",
+   "format": "indoor",
+   "criterion": "lighting_lux_min",
+   "criterion_no": 8,
+   "label": "Lighting (minimum lux)",
+   "value": 300,
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "MG-area-001",
+   "sport": "MG",
+   "discipline": "Europabana (EB), 18 holes",
+   "format": "club/competition",
+   "criterion": "area_m2",
+   "criterion_no": 2,
+   "label": "Activity area (m2)",
+   "value": [
+    500,
+    1000
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "both",
+   "gate": {
+    "site_field": "usable_area_m2",
+    "op": ">=",
+    "value": 500,
+    "strength": "hard",
+    "note": "Approximate area for this system (range 500-1000 m2). A sport passes if ANY of its systems fits.",
+    "alternative_group": "MG-system-area",
+    "alternative_note": "Alternatives by system (Europabana, felt, concrete, adventure golf). Sport passes if ANY system fits."
+   },
+   "conditions": "lanes 6.25 x 0.9 m; even, firm floor",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "MG-area-002",
+   "sport": "MG",
+   "discipline": "Felt (filt), 18 holes",
+   "format": "club/competition",
+   "criterion": "area_m2",
+   "criterion_no": 2,
+   "label": "Activity area (m2)",
+   "value": [
+    1000,
+    1500
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "both",
+   "gate": {
+    "site_field": "usable_area_m2",
+    "op": ">=",
+    "value": 1000,
+    "strength": "hard",
+    "note": "Approximate area for this system (range 1000-1500 m2). A sport passes if ANY of its systems fits.",
+    "alternative_group": "MG-system-area",
+    "alternative_note": "Alternatives by system (Europabana, felt, concrete, adventure golf). Sport passes if ANY system fits."
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "MG-area-003",
+   "sport": "MG",
+   "discipline": "Concrete (betong), 18 holes",
+   "format": "club/competition",
+   "criterion": "area_m2",
+   "criterion_no": 2,
+   "label": "Activity area (m2)",
+   "value": [
+    1300,
+    2000
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "both",
+   "gate": {
+    "site_field": "usable_area_m2",
+    "op": ">=",
+    "value": 1300,
+    "strength": "hard",
+    "note": "Approximate area for this system (range 1300-2000 m2). A sport passes if ANY of its systems fits.",
+    "alternative_group": "MG-system-area",
+    "alternative_note": "Alternatives by system (Europabana, felt, concrete, adventure golf). Sport passes if ANY system fits."
+   },
+   "conditions": "heavy; floor load check",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "MG-area-004",
+   "sport": "MG",
+   "discipline": "Adventure golf, 18 holes",
+   "format": "club/public",
+   "criterion": "area_m2",
+   "criterion_no": 2,
+   "label": "Activity area (m2)",
+   "value": [
+    800,
+    2000
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "both",
+   "gate": {
+    "site_field": "usable_area_m2",
+    "op": ">=",
+    "value": 800,
+    "strength": "hard",
+    "note": "Approximate area for this system (range 800-2000 m2). A sport passes if ANY of its systems fits.",
+    "alternative_group": "MG-system-area",
+    "alternative_note": "Alternatives by system (Europabana, felt, concrete, adventure golf). Sport passes if ANY system fits."
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "MG-sharing-partners-named-001",
+   "sport": "MG",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "sharing_partners_named",
+   "criterion_no": 15,
+   "label": "Sports named as sharing partners",
+   "value": [
+    "boule",
+    "billiards",
+    "casting",
+    "darts",
+    "frisbee"
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "CA-ceiling-001",
+   "sport": "CA",
+   "discipline": "casting precision",
+   "format": "indoor",
+   "criterion": "ceiling_height_m",
+   "criterion_no": 4,
+   "label": "Clear ceiling height",
+   "value": [
+    7,
+    10
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "ceiling_height_m",
+    "op": ">=",
+    "value": 7,
+    "strength": "soft",
+    "note": "desirable range 7-10 m",
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": "source says 'önskvärt' (desirable), so not a hard rule yet; confirm minimum",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "CA-area-001",
+   "sport": "CA",
+   "discipline": "casting",
+   "format": "indoor",
+   "criterion": "clear_area_m",
+   "criterion_no": 2,
+   "label": "Clear activity area (L x W)",
+   "value": {
+    "min": [
+     40,
+     20
+    ],
+    "max": [
+     100,
+     20
+    ]
+   },
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     40,
+     20
+    ],
+    "strength": "soft",
+    "note": "indoor minimum; upper figure [100, 20]",
+    "applies_if": {
+     "setting": "indoor"
+    },
+    "alternative_group": "CA-area-indoor",
+    "alternative_note": "Indoor range 40x20 up to 100x20; outdoor complete course 100x60 (training 80x60)."
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "CA-area-002",
+   "sport": "CA",
+   "discipline": "casting distance",
+   "format": "outdoor complete course",
+   "criterion": "clear_area_m",
+   "criterion_no": 2,
+   "label": "Clear activity area (L x W)",
+   "value": {
+    "complete_course_m": {
+     "length": [
+      100,
+      120
+     ],
+     "width": 60
+    },
+    "training_m": [
+     80,
+     60
+    ]
+   },
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "outdoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     100,
+     60
+    ],
+    "strength": "hard",
+    "note": "complete outdoor course (training: 80 x 60)",
+    "applies_if": {
+     "setting": "outdoor"
+    },
+    "alternative_group": "CA-area-outdoor",
+    "alternative_note": "Indoor range 40x20 up to 100x20; outdoor complete course 100x60 (training 80x60)."
+   },
+   "conditions": "Page: complete course needs 100-120 x 60 m; 80 x 60 m is enough for training. Indoor distance casting needs 10-11 m ceiling in large football/athletics/fair halls.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed",
+   "change_note": "v1: seed said [120,60]; page says 100-120 x 60 (training 80 x 60)."
+  },
+  {
+   "id": "CA-setting-001",
+   "sport": "CA",
+   "discipline": "fly casting",
+   "format": "accuracy / spey",
+   "criterion": "setting",
+   "criterion_no": 1,
+   "label": "Indoor/outdoor setting",
+   "value": "water (pool, lake, sea) + jetty/platform",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "n.a.",
+   "gate": {
+    "site_field": "water_access",
+    "op": "==",
+    "value": true,
+    "strength": "hard",
+    "note": "Applies to fly casting accuracy / Spey only; casting on land is not affected"
+   },
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "CA-sharing-partners-named-001",
+   "sport": "CA",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "sharing_partners_named",
+   "criterion_no": 15,
+   "label": "Sports named as sharing partners",
+   "value": [
+    "archery",
+    "boule",
+    "frisbee",
+    "shooting"
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "FD-area-001",
+   "sport": "FD",
+   "discipline": "ultimate",
+   "format": "outdoor 7v7",
+   "criterion": "field_m",
+   "criterion_no": 2,
+   "label": "Field size (L x W)",
+   "value": [
+    100,
+    37
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "outdoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     100,
+     37
+    ],
+    "strength": "hard",
+    "note": "Free rectangle length x width in metres; rotation allowed",
+    "applies_if": {
+     "setting": "outdoor"
+    }
+   },
+   "conditions": "grass or artificial turf",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "FD-area-002",
+   "sport": "FD",
+   "discipline": "ultimate",
+   "format": "indoor (winter)",
+   "criterion": "field",
+   "criterion_no": 2,
+   "label": "field",
+   "value": "full-size handball court plus run-off, 'good ceiling height'",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     40,
+     20
+    ],
+    "strength": "hard",
+    "note": "full-size handball court = 40 x 20 m (standard court size, NOT stated on the page; run-off area extra)",
+    "value_derived_by_team": true,
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": "ceiling number not given: missing value, ask federation",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed",
+   "change_note": "v1: added 40 x 20 m handball-court gate (team knowledge, flagged derived)."
+  },
+  {
+   "id": "FD-holelen-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "hole_length_m",
+   "criterion_no": 3,
+   "label": "hole length m",
+   "value": [
+    40,
+    250
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": "beginners 40-80 m; outdoor park/forest; not an indoor use",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "FD-area-003",
+   "sport": "FD",
+   "discipline": "allround (SCF = Self Caught Flight)",
+   "format": "competition",
+   "criterion": "clear_area_m",
+   "criterion_no": 2,
+   "label": "Clear activity area (L x W)",
+   "value": [
+    100,
+    100
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "outdoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     100,
+     100
+    ],
+    "strength": "hard",
+    "note": "Free rectangle length x width in metres; rotation allowed",
+    "applies_if": {
+     "setting": "outdoor"
+    }
+   },
+   "conditions": "Page: SCF needs 100 x 100 m; length events about 100 m wide x 150 m long, preferably more. Areas should preferably not be wind-sheltered. Other allround events fit inside this area.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed",
+   "change_note": "v1: clarified that 100x100 m is for SCF; see also FD-area length event record."
+  },
+  {
+   "id": "SH-range-length-001",
+   "sport": "SH",
+   "discipline": "air rifle / air pistol 10 m",
+   "format": "indoor",
+   "criterion": "range_length_m",
+   "criterion_no": 3,
+   "label": "range length m",
+   "value": 10,
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "max_clear_length_m",
+    "op": ">=",
+    "value": 10,
+    "strength": "hard",
+    "note": "10 m firing line to target plus extra room behind the lanes",
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": "natural ventilation OK for air guns with ≤10 lanes; extra room behind lanes needed",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-construction-001",
+   "sport": "SH",
+   "discipline": "rifle/pistol 25 m and 50 m",
+   "format": "indoor",
+   "criterion": "construction",
+   "criterion_no": 6,
+   "label": "construction",
+   "value": "full bullet-proofing of floor, walls and ceiling (fullträffsäkrad)",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "powder guns need stronger ventilation; range must follow SäkB and is inspected by the police",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-lanes-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "lanes",
+   "criterion_no": 2,
+   "label": "lanes",
+   "value": {
+    "small_club": 5,
+    "typical": 10,
+    "district_competition": 15
+   },
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-access-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "access",
+   "criterion_no": 6,
+   "label": "access",
+   "value": "range is not a public space; only authorised people; weapon cabinets need alarms",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "important for any shared entrance",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-ceiling-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "indoor",
+   "criterion": "ceiling_height_min_m",
+   "criterion_no": 4,
+   "label": "Clear ceiling height (minimum)",
+   "value": null,
+   "importance": "not_assessed",
+   "evidence": "missing",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "ceiling_height_m",
+    "op": "threshold_unknown",
+    "value": null,
+    "strength": "unknown",
+    "note": "Required value is not published; verdict must be 'More information needed' for this sport/format",
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": "not stated on page: generate a question for Björn Bergström",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-surface-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "surface",
+   "criterion_no": 5,
+   "label": "surface",
+   "value": "stone floor (polished concrete, marble) or parquet: lay carpet around the tables",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "carpet must extend equally in all directions where the player stands; stops bouncing balls and noise. Relevant to Site A (level concrete)",
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981887b/1757926440900/SBF%20anla%CC%88ggningsguide%20version%201.1%202025.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-power-001",
+   "sport": "PB",
+   "discipline": "carom",
+   "format": "club",
+   "criterion": "power",
+   "criterion_no": 11,
+   "label": "power",
+   "value": "220 V outlet close to each table (heated tables), often in the floor",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "snooker tables can be heated too",
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981887b/1757926440900/SBF%20anla%CC%88ggningsguide%20version%201.1%202025.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-layout-001",
+   "sport": "PB",
+   "discipline": "pool",
+   "format": "club",
+   "criterion": "layout",
+   "criterion_no": 11,
+   "label": "layout",
+   "value": "put break points on the same side at every table",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981887b/1757926440900/SBF%20anla%CC%88ggningsguide%20version%201.1%202025.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-area-example-001",
+   "sport": "PB",
+   "discipline": "pool",
+   "format": "club",
+   "criterion": "area_example",
+   "criterion_no": 2,
+   "label": "area example",
+   "value": {
+    "m2": 200,
+    "tables": 6
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "example hall: 200 m² fits 'just barely' 6 full-size pool tables",
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981887b/1757926440900/SBF%20anla%CC%88ggningsguide%20version%201.1%202025.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-area-example-002",
+   "sport": "PB",
+   "discipline": "pool",
+   "format": "club",
+   "criterion": "area_example",
+   "criterion_no": 2,
+   "label": "area example",
+   "value": {
+    "m2": 270,
+    "tables": 6,
+    "includes": "2 storage rooms, office, meeting room, cafeteria, 2 toilets"
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Norrtälje BK; more realistic planning figure incl. support rooms (~45 m² per table)",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-support-spaces-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "support_spaces",
+   "criterion_no": 12,
+   "label": "Support spaces",
+   "value": [
+    "toilets",
+    "kitchenette/cafeteria",
+    "club room/office",
+    "storage and cue lockers",
+    "cleaning store",
+    "wheelchair lift if levels differ"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "a place that regularly serves food needs municipal permission (Livsmedelsverket rules)",
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981887b/1757926440900/SBF%20anla%CC%88ggningsguide%20version%201.1%202025.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-sharing-examples-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "sharing_examples",
+   "criterion_no": 15,
+   "label": "sharing examples",
+   "value": [
+    "Norrtälje BK: 6 pool tables + 2 shuffleboards + darts",
+    "BK Åtvidaberg: 3 pool + 1 snooker + darts + table tennis"
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981887b/1757926440900/SBF%20anla%CC%88ggningsguide%20version%201.1%202025.pdf (appendix: example tables)",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "PB-ventilation-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "ventilation",
+   "criterion_no": 9,
+   "label": "ventilation",
+   "value": "working ventilation needed; get a ventilation inspection",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981887b/1757926440900/SBF%20anla%CC%88ggningsguide%20version%201.1%202025.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-area-005",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "indoor training, 12 archers at 18 m",
+   "criterion": "clear_area_m",
+   "criterion_no": 2,
+   "label": "Clear activity area (L x W)",
+   "value": {
+    "length_min": 25,
+    "width": [
+     10,
+     12
+    ]
+   },
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     25,
+     10
+    ],
+    "strength": "soft",
+    "note": "FAQ figure for 12 archers at 18 m; width 10-12 m",
+    "applies_if": {
+     "setting": "indoor"
+    },
+    "alternative_group": "AR-indoor-hall-size",
+    "alternative_note": "Alternatives by activity format (training in existing hall 30x15, competition 40x20, dedicated hall free area 25x12, FAQ 25x10-12). Evaluate against the format the user intends; see conflict C1."
+   },
+   "conditions": "FAQ answer; CONFLICTS with the 30x15 / 40x20 figures, see conflicts list",
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981d674/1758008891632/SBF%20Anl%C3%A4ggningsguide.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-area-006",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "existing sports hall",
+   "criterion": "clear_area_m",
+   "criterion_no": 2,
+   "label": "Clear activity area (L x W)",
+   "value": [
+    40,
+    20
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     40,
+     20
+    ],
+    "strength": "hard",
+    "note": "Free rectangle length x width in metres; rotation allowed",
+    "applies_if": {
+     "setting": "indoor"
+    },
+    "alternative_group": "AR-indoor-hall-size",
+    "alternative_note": "Alternatives by activity format (training in existing hall 30x15, competition 40x20, dedicated hall free area 25x12, FAQ 25x10-12). Evaluate against the format the user intends; see conflict C1."
+   },
+   "conditions": "guide lists 40x20 as the requirement for an existing hall, plus a usable shooting wall; the web page says 30x15 is enough for training",
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981d674/1758008891632/SBF%20Anl%C3%A4ggningsguide.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-shooter-width-001",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "all",
+   "criterion": "shooter_width_m",
+   "criterion_no": 3,
+   "label": "shooter width m",
+   "value": 0.8,
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "per shooter. 12 shooters need ~9.6 m of line, which is why width is 10-12 m",
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981d674/1758008891632/SBF%20Anl%C3%A4ggningsguide.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-installations-001",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "existing hall",
+   "criterion": "installations",
+   "criterion_no": 11,
+   "label": "installations",
+   "value": "permanent shooting wall (arrow catchers) preferred; otherwise large locked and unlocked storage needed",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "this is the main changeover cost when sharing a hall",
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981d674/1758008891632/SBF%20Anl%C3%A4ggningsguide.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "AR-accessibility-001",
+   "sport": "AR",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "accessibility",
+   "criterion_no": 10,
+   "label": "accessibility",
+   "value": "basic access for people with disabilities; follow Parasport Sweden guidelines",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/download/18.4ac9b01119931e0f6981d674/1758008891632/SBF%20Anl%C3%A4ggningsguide.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-lanes-example-001",
+   "sport": "SH",
+   "discipline": "air rifle/pistol 10 m",
+   "format": "indoor",
+   "criterion": "lanes_example",
+   "criterion_no": 2,
+   "label": "lanes example",
+   "value": "12 lanes x 10 m air-rifle hall (Öved-Östraby); 50 m range alongside",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "context",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://www.skyttesport.se/media/xogflnmu/anlaeggningsguide_2502017_final.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-support-spaces-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "competition",
+   "criterion": "support_spaces",
+   "criterion_no": 12,
+   "label": "Support spaces",
+   "value": [
+    "toilets",
+    "changing rooms (men, women, gender-neutral accessible) for two shooting squads",
+    "storage",
+    "spectator area",
+    "weapon cabinet",
+    "common room for waiting shooters",
+    "kiosk/cafeteria",
+    "parking"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://www.skyttesport.se/media/xogflnmu/anlaeggningsguide_2502017_final.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-spaces-sizes-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "competition",
+   "criterion": "spaces_sizes",
+   "criterion_no": 12,
+   "label": "spaces sizes",
+   "value": {
+    "secretariat_m2": [
+     10,
+     15
+    ],
+    "range_officer_booth": "fits 3-4 people with window to the line"
+   },
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://www.skyttesport.se/media/xogflnmu/anlaeggningsguide_2502017_final.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-behind-firing-line-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "behind_firing_line",
+   "criterion_no": 6,
+   "label": "behind firing line",
+   "value": "free passage behind shooters (A), spectator/waiting area (B), changing/waiting area (C), separated by a rope; wheelchair turning space",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://www.skyttesport.se/media/xogflnmu/anlaeggningsguide_2502017_final.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-surface-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "surface",
+   "criterion_no": 5,
+   "label": "surface",
+   "value": "hard, firm floor, preferably concrete; no thresholds, stairs or level changes (use gentle ramp)",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://www.skyttesport.se/media/xogflnmu/anlaeggningsguide_2502017_final.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-power-and-data-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "power_and_data",
+   "criterion_no": 11,
+   "label": "power and data",
+   "value": "electricity is a must if competitions are held; Wi-Fi for large competitions",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://www.skyttesport.se/media/xogflnmu/anlaeggningsguide_2502017_final.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-sharing-in-same-room-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "sharing_in_same_room",
+   "criterion_no": 15,
+   "label": "sharing in same room",
+   "value": "the space between firing line and target wall is unused and can host: boule, archery, fitness classes, table tennis, darts, meeting/lecture room",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "federation's own text; needs checking against safety rules (SäkB) and equipment storage. Direct evidence for a shooting + boule or shooting + archery time-share",
+   "source_url": "https://www.skyttesport.se/media/xogflnmu/anlaeggningsguide_2502017_final.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-sharing-in-practice-001",
+   "sport": "SH",
+   "discipline": "air rifle",
+   "format": "Krokek SK example",
+   "criterion": "sharing_in_practice",
+   "criterion_no": 15,
+   "label": "sharing in practice",
+   "value": "built next to a tennis club and uses its changing rooms, toilets, kitchen because the seasons do not overlap; also 65+ daytime sessions, table tennis and darts when not shooting",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "good worked example for the 'shared functions across seasons' idea",
+   "source_url": "https://www.skyttesport.se/media/xogflnmu/anlaeggningsguide_2502017_final.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-cost-example-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "cost_example",
+   "criterion_no": null,
+   "label": "cost example",
+   "value": "Öved-Östraby new hall cost 7.9 MSEK, financing mostly Arvsfonden 4.2 MSEK; about 4 years from first plans",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "context",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://www.skyttesport.se/media/xogflnmu/anlaeggningsguide_2502017_final.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "SH-dimension-source-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "all",
+   "criterion": "dimension_source",
+   "criterion_no": null,
+   "label": "dimension source",
+   "value": "specific measures (ceiling height, lighting, ventilation, colours, sound) are in the federation's 'Måttboken' and the discipline rulebooks (ISSF ch. 6); not in the guide",
+   "importance": "not_assessed",
+   "evidence": "missing",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "ask Björn Bergström for the Måttboken",
+   "source_url": "https://www.skyttesport.se/media/xogflnmu/anlaeggningsguide_2502017_final.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "FD-fairway-width-m-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "fairway_width_m_min",
+   "criterion_no": 3,
+   "label": "fairway width m min",
+   "value": 5,
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": "holes normally 50-250 m (page says 40-250); tee ~2x4 m; 18-hole course needs only ~144 m² of tees",
+   "source_url": "https://platsforidrott.se/download/18.c5f946019eafef4afb21ae8/1781607496734/Anl%C3%A4gga%20bana%20discgolf%20Frisbee.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "FD-setting-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "setting",
+   "criterion_no": 1,
+   "label": "Indoor/outdoor setting",
+   "value": "outdoor only (park or forest); not an indoor use. Needs landowner agreement, local dialogue, nature survey, and a skötselavtal/nyttjandeavtal",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "outdoor",
+   "gate": {
+    "site_field": "setting",
+    "op": "==",
+    "value": "outdoor",
+    "strength": "hard"
+   },
+   "conditions": "in Match: for an indoor site, output 'Not suitable (outdoor)'; keep as an option only for outdoor/wider-site inputs",
+   "source_url": "https://platsforidrott.se/download/18.c5f946019eafef4afb21ae8/1781607496734/Anl%C3%A4gga%20bana%20discgolf%20Frisbee.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "FD-safety-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "safety",
+   "criterion_no": 6,
+   "label": "safety",
+   "value": "never throw towards homes, paths, playgrounds; design 'worst case'; warning signs",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/download/18.c5f946019eafef4afb21ae8/1781607496734/Anl%C3%A4gga%20bana%20discgolf%20Frisbee.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "MG-cost-sek-ex-groundwork-001",
+   "sport": "MG",
+   "discipline": "all systems",
+   "format": "cost indication",
+   "criterion": "cost_sek_ex_groundwork",
+   "criterion_no": null,
+   "label": "cost sek ex groundwork",
+   "value": {
+    "felt": 900000,
+    "europabana": 600000,
+    "concrete": 1000000,
+    "adventuregolf": [
+     1500000,
+     2000000
+    ]
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "context",
+   "setting": "both",
+   "gate": null,
+   "conditions": "planning guide; use only as a rough 'finance' perspective flag, not a quote",
+   "source_url": "https://platsforidrott.se/download/18.2c47e40319a768a10c550ad8/1764088992897/Fr%C3%A5n%20id%C3%A9%20till%20f%C3%A4rdig%20anl%C3%A4ggning.pdf",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "seed"
+  },
+  {
+   "id": "MG-surface-001",
+   "sport": "MG",
+   "discipline": "all systems",
+   "format": "indoor",
+   "criterion": "surface",
+   "criterion_no": 5,
+   "label": "surface",
+   "value": "level, stable floor",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Felt lies directly on a firm floor indoors; Europabana needs an even, firm floor.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Inomhusanläggningar",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-sound-001",
+   "sport": "MG",
+   "discipline": "all systems",
+   "format": "indoor",
+   "criterion": "sound",
+   "criterion_no": 7,
+   "label": "sound",
+   "value": "acoustic damping for a comfortable sound environment",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Inomhusanläggningar",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-ventilation-001",
+   "sport": "MG",
+   "discipline": "all systems",
+   "format": "indoor",
+   "criterion": "ventilation",
+   "criterion_no": 9,
+   "label": "ventilation",
+   "value": "good ventilation and even temperature",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Inomhusanläggningar",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-lane-dimensions-001",
+   "sport": "MG",
+   "discipline": "all systems",
+   "format": "club/competition",
+   "criterion": "lane_dimensions",
+   "criterion_no": 3,
+   "label": "lane dimensions",
+   "value": {
+    "felt": {
+     "length_m": [
+      7,
+      18
+     ],
+     "width_m": [
+      0.8,
+      0.9
+     ]
+    },
+    "europabana": {
+     "length_m": 6.25,
+     "width_m": 0.9
+    },
+    "concrete": {
+     "length_m": 12,
+     "width_m": 1.1
+    },
+    "adventuregolf": {
+     "length_m": [
+      3,
+      40
+     ],
+     "width_m": "at least 1.0"
+    }
+   },
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Competition lanes must follow World Minigolf Sport Federation (WMF) dimensions. Area figures on the page are approximate ('ca').",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Banornas mått och utformning",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-indoor-systems-001",
+   "sport": "MG",
+   "discipline": "all systems",
+   "format": "indoor",
+   "criterion": "indoor_systems",
+   "criterion_no": 1,
+   "label": "indoor systems",
+   "value": "most common indoor systems are felt and Europabana; all four systems can be built indoors or outdoors",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Vår idrottsmiljö / Inomhusanläggningar",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-floor-load-001",
+   "sport": "MG",
+   "discipline": "Concrete (betong), 18 holes",
+   "format": "club/competition",
+   "criterion": "floor_load",
+   "criterion_no": 5,
+   "label": "floor load",
+   "value": "heavy construction: needs a stable base layer or a floor that bears the weight",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Floor-load check needed indoors.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Banornas mått och utformning",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-support-spaces-001",
+   "sport": "MG",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "support_spaces",
+   "criterion_no": 12,
+   "label": "Support spaces",
+   "value": [
+    "toilet and preferably simple changing rooms",
+    "storage for clubs, balls, tools and machines",
+    "kiosk or café with seating for visitors and players",
+    "gathering place for meetings, prize ceremonies, social activities",
+    "good parking",
+    "close to public transport",
+    "possibility of spectator areas"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Page wording: a complete facility 'should contain' these.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Stödjande ytor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-digital-technology-001",
+   "sport": "MG",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "digital_technology",
+   "criterion_no": 11,
+   "label": "digital technology",
+   "value": [
+    "fixed scoreboard with digital reporting",
+    "live-streaming and camera mounts",
+    "power outlets for equipment",
+    "stable network and online result handling"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Stödjande ytor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-accessibility-001",
+   "sport": "MG",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "accessibility",
+   "criterion_no": 10,
+   "label": "accessibility",
+   "value": [
+    "clear signage and welcoming entrance",
+    "ramps and wide paths for wheelchair users",
+    "accessible toilets and changing",
+    "seating and shaded areas for spectators",
+    "good lighting and overview for safety",
+    "social spaces",
+    "example (Askim): wheelchair entrance at every green, designed not to affect competition play"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Tillgänglighet / Goda exempel",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-location-001",
+   "sport": "MG",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "location",
+   "criterion_no": null,
+   "label": "location",
+   "value": "places with visitor flow, public transport and parking get higher utilisation and better economy; pick a spot with natural pedestrian flow near paths, parks or sports areas",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Placeringen av anläggningen",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-certification-001",
+   "sport": "MG",
+   "discipline": "all",
+   "format": "club/competition",
+   "criterion": "certification",
+   "criterion_no": null,
+   "label": "certification",
+   "value": "competition approval needs inspection by Svenska Bangolfförbundet (SBGF); only lanes that meet WMF rules can be approved; about 110 facilities are approved nationally",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Vår idrottsmiljö",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-construction-outdoor-001",
+   "sport": "MG",
+   "discipline": "all",
+   "format": "outdoor",
+   "criterion": "construction_outdoor",
+   "criterion_no": 5,
+   "label": "construction outdoor",
+   "value": "stable base layer and drainage; possible soil investigation; empty conduits for power and water; benches and shade; fencing, especially next to roads; activity lighting extends playing days",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": "Only relevant for outdoor sites.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Utomhusanläggningar",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-sharing-examples-001",
+   "sport": "MG",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "sharing_examples",
+   "criterion_no": 15,
+   "label": "sharing examples",
+   "value": [
+    "shared café areas, toilets, parking and staff",
+    "shared equipment rental and operating areas",
+    "events combining sport, culture and tourism",
+    "shared use with schools, care homes or leisure activities for year-round use"
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Federation text; ideas to assess locally, not tested combinations.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Samverkan och samnyttjande",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-layout-001",
+   "sport": "MG",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "layout",
+   "criterion_no": 11,
+   "label": "layout",
+   "value": [
+    "logical playing order",
+    "safety: no lanes in dangerous ball directions, space for waiting and queuing",
+    "variation of lane lengths and obstacles",
+    "wide, firm, accessible paths",
+    "inviting look",
+    "easy to maintain"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Banornas mått och utformning",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "MG-system-choice-drivers-001",
+   "sport": "MG",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "system_choice_drivers",
+   "criterion_no": null,
+   "label": "system choice drivers",
+   "value": "choice of system is driven mainly by price, available area and bearing capacity of the ground or floor",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bangolf",
+   "source_section": "Vår idrottsmiljö",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-lighting-fixture-height-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "lighting_fixture_height",
+   "criterion_no": 4,
+   "label": "lighting fixture height",
+   "value": {
+    "fixed_min_cm_above_playing_surface": 165,
+    "otherwise_cm": 110
+   },
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Light must not shade the table or block streaming cameras; non-glare LED preferred.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": "Belysning",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-table-height-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "table_height_cm",
+   "criterion_no": 4,
+   "label": "table height cm",
+   "value": {
+    "pool_cm": [
+     75,
+     80
+    ],
+    "carom_cm": [
+     75,
+     80
+    ],
+    "snooker_cm": 85
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Height up to the playing surface.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": "Mått och vikt på borden",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-table-weight-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "table_weight_kg",
+   "criterion_no": 5,
+   "label": "table weight kg",
+   "value": {
+    "pool": [
+     500,
+     600
+    ],
+    "carom": [
+     1100,
+     1200
+    ],
+    "snooker": [
+     1250,
+     1500
+    ]
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Check floor load, especially snooker and carom.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": "Mått och vikt på borden",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-equipment-per-table-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "equipment_per_table",
+   "criterion_no": 11,
+   "label": "equipment per table",
+   "value": [
+    "a scoreboard for every table",
+    "at least one rake (kratta) per table",
+    "wall cue rack with space for 4-6 hall cues per table"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": "Begreppsdefinitioner",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-accessibility-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "disability sport",
+   "criterion": "accessibility",
+   "criterion_no": 10,
+   "label": "accessibility",
+   "value": "a wheelchair-accessible toilet (RWC) is required if the activity targets sport for people with disabilities; rakes give reach for wheelchair users",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Conditional: applies only when a disability-sport programme is planned.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": "Stödjande ytor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-window-covering-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "window_covering",
+   "criterion_no": 8,
+   "label": "window covering",
+   "value": "windows must be fully coverable so no sunlight reaches the tables; a full roller blind is better than venetian blinds (light spots); an external awning also keeps summer heat out",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": "Fönster",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-distance-example-001",
+   "sport": "PB",
+   "discipline": "pool",
+   "format": "club",
+   "criterion": "distance_example",
+   "criterion_no": 6,
+   "label": "distance example",
+   "value": [
+    {
+     "hall": "Norrtälje BK",
+     "table_to_table_cm": 185,
+     "table_to_wall_cm": 160
+    },
+    {
+     "hall": "Umeå BK",
+     "table_to_table_cm": 160,
+     "table_to_wall_cm": 180,
+     "tv_table_cm": [
+      300,
+      240
+     ]
+    }
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Both working halls have wall clearance below the 2.0 m guidance: see conflicts C4.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": "Goda exempel",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-area-example-003",
+   "sport": "PB",
+   "discipline": "pool",
+   "format": "club",
+   "criterion": "area_example",
+   "criterion_no": 2,
+   "label": "area example",
+   "value": {
+    "m2": 186,
+    "tables": 6,
+    "ceiling_m": "just over 2.6",
+    "includes": "18-seat social area, serving counter, small toilet, office, small storage; guest toilets (incl. RWC) are outside, shared with the shopping centre"
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Umeå BK in a shopping centre: about 31 m2 per table incl. support.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": "Goda exempel",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-programme-examples-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "programme_examples",
+   "criterion_no": 14,
+   "label": "programme examples",
+   "value": [
+    "member-run halls open to the public",
+    "65+ daytime sessions",
+    "junior training",
+    "activity for people with disabilities",
+    "organiser of Ungdomstouren"
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Norrtälje BK and Umeå BK.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": "Goda exempel",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-hall-types-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "hall_types",
+   "criterion_no": 15,
+   "label": "hall types",
+   "value": [
+    "association-run halls open to the public",
+    "association-run 'key halls' mainly for members",
+    "commercial halls",
+    "tables hosted by a housing association or senior activity house",
+    "part of a multi-sport facility"
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Federation accepts all types as equally important.",
+   "source_url": "https://www.biljardforbundet.se/var-verksamhet/anlaggning",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-federation-goals-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "federation_goals",
+   "criterion_no": null,
+   "label": "federation goals",
+   "value": "federation goals: tables in schools, youth centres, municipal meeting places and senior activity houses; good geographic spread; facilities developed with municipalities, other sports and RF-SISU",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "context",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://www.biljardforbundet.se/var-verksamhet/anlaggning",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "PB-facility-scale-001",
+   "sport": "PB",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "facility_scale",
+   "criterion_no": null,
+   "label": "facility scale",
+   "value": "from a basement room with 1-2 tables to a large commercial hall with over 20 tables",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "context",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/biljard",
+   "source_section": "Vår idrottsmiljö",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-setting-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "all",
+   "criterion": "setting",
+   "criterion_no": 1,
+   "label": "Indoor/outdoor setting",
+   "value": "indoor or outdoor; common requirement is a relatively hard gravel surface",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Indoor: hall with ceiling 3 m or more (5 m or more desired) and a hard floor.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Vår idrottsmiljö",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-obstacles-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "all",
+   "criterion": "obstacles",
+   "criterion_no": 6,
+   "label": "obstacles",
+   "value": "play area easily accessible and free from fixed obstacles; score markers and storage for rings, balls and rakes must not intrude on the play area; ball stops must not block entry or exit",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Mått och utformning",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-play-distance-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "all",
+   "criterion": "play_distance",
+   "criterion_no": 3,
+   "label": "play distance",
+   "value": "rules require play up to 10 m with room behind the circle and behind the jack (lille); that is why 3 x 12 m is the minimum",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Mått och utformning",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-ventilation-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "indoor",
+   "criterion": "ventilation",
+   "criterion_no": 9,
+   "label": "ventilation",
+   "value": "indoor ventilation dries the gravel and it can dust heavily: regular watering is necessary; low-dust gravel gives better air quality (Varberg example)",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Affects ventilation and neighbouring uses (see also surface records).",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Underhåll / Goda exempel",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-construction-outdoor-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "outdoor",
+   "criterion": "construction_outdoor",
+   "criterion_no": 5,
+   "label": "construction outdoor",
+   "value": "remove turf; drainage macadam; geotextile; 20-30 cm stone dust; compact with a vibrating plate and water, at least 8 rounds over the whole area; finish by raking lightly",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "context",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Anlägga boulebana utomhus",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-temporary-court-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "temporary",
+   "criterion": "temporary_court",
+   "criterion_no": 11,
+   "label": "temporary court",
+   "value": "temporary courts need specific knowledge of gravel and surface: consult the federation's facility officer / event developer",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Anlägga tillfällig boulebana",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-support-spaces-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "all",
+   "criterion": "support_spaces",
+   "criterion_no": 12,
+   "label": "Support spaces",
+   "value": [
+    "toilets (number set by size)",
+    "storage / office / meeting room, also space for players' boules",
+    "spectator area",
+    "kiosk/café",
+    "parking and public transport"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Stödjande ytor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-accessibility-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "disability sport",
+   "criterion": "accessibility",
+   "criterion_no": 10,
+   "label": "accessibility",
+   "value": "a wheelchair-accessible toilet (RWC) is required if the activity targets disability sport",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Conditional on disability-sport programme.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Stödjande ytor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-spectators-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "all",
+   "criterion": "spectators",
+   "criterion_no": 13,
+   "label": "spectators",
+   "value": "spectators well outside the court and ball stops; use tape or fences at large events",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Stödjande ytor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-court-layout-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "all",
+   "criterion": "court_layout",
+   "criterion_no": 3,
+   "label": "court layout",
+   "value": "wider surfaces allow several matches in the same area; example halls group courts with walkways so players reach every court without crossing other play areas",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Goda exempel",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-examples-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "examples",
+   "criterion": "examples",
+   "criterion_no": 15,
+   "label": "examples",
+   "value": [
+    "Varberg Boulodromen: indoor, 16 full courts (4 x 15 m), low-dust gravel, café, upstairs social area, meeting room and office; built in about half a year with volunteer work",
+    "Kransmossen, Borås: outdoor, 16 full courts in four squares with walkways, timber edges, roofed benches, a small cabin for serving/secretariat/storage, party tent for big events"
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Goda exempel",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "BO-sharing-note-001",
+   "sport": "BO",
+   "discipline": "pétanque",
+   "format": "all",
+   "criterion": "sharing_note",
+   "criterion_no": 15,
+   "label": "sharing note",
+   "value": "federation says a boule area is relatively robust and can be used by other sports with similar space needs; courts can go on ancillary areas, gravel car parks, wide gravel paths, parks",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "TENSION with the indoor glued stone-dust surface (hard to clear quickly): see conflicts C5.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/boule",
+   "source_section": "Vår idrottsmiljö",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "AR-lighting-001",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "indoor",
+   "criterion": "lighting",
+   "criterion_no": 8,
+   "label": "lighting",
+   "value": "good lighting directed at the targets",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": "Specialbyggd bågskyttehall",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "AR-surface-colours-001",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "indoor",
+   "criterion": "surface_colours",
+   "criterion_no": 8,
+   "label": "surface colours",
+   "value": "walls and ceiling preferably painted in light colours",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": "Specialbyggd bågskyttehall",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "AR-sound-001",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "indoor",
+   "criterion": "sound",
+   "criterion_no": 7,
+   "label": "sound",
+   "value": "sound damping on walls and ceiling recommended",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": "Specialbyggd bågskyttehall",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "AR-course-001",
+   "sport": "AR",
+   "discipline": "field / 3D",
+   "format": "outdoor",
+   "criterion": "course",
+   "criterion_no": 3,
+   "label": "course",
+   "value": {
+    "length_km": [
+     1,
+     3
+    ],
+    "stations_full_competition": 24
+   },
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": "Free sight and safety zones at every station.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": "Fält och 3D",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "AR-safety-001",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "outdoor",
+   "criterion": "safety",
+   "criterion_no": 6,
+   "label": "safety",
+   "value": "free view behind and around the targets is a requirement; where terrain does not allow it use earth banks, fences or backstops; clear signage for the public",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": "Säkerhet",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "AR-surface-001",
+   "sport": "AR",
+   "discipline": "target archery",
+   "format": "outdoor",
+   "criterion": "surface",
+   "criterion_no": 5,
+   "label": "surface",
+   "value": "flat grass; shooting lines clearly marked; a wind- and rain-sheltered area, storage and toilets near the range are recommended",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": "Tavelbana",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "AR-support-spaces-recommended-001",
+   "sport": "AR",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "support_spaces_recommended",
+   "criterion_no": 12,
+   "label": "support spaces recommended",
+   "value": [
+    "repair workshop area",
+    "extra space for movement and gathering",
+    "parking and public transport nearby",
+    "café or social area for parents and participants"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Required items are in the seed record AR-support-spaces.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": "Stödjande ytor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "AR-cost-example-001",
+   "sport": "AR",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "cost_example",
+   "criterion_no": null,
+   "label": "cost example",
+   "value": {
+    "loose_butts_sek_each": "from 3000",
+    "shooting_wall": "varies widely by size, build and material",
+    "indoor_hall_msek": [
+     6,
+     12
+    ]
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "context",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Indoor hall 6-12 MSEK incl. general contractor.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": "Kostnader",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "AR-examples-001",
+   "sport": "AR",
+   "discipline": "all",
+   "format": "examples",
+   "criterion": "examples",
+   "criterion_no": 15,
+   "label": "examples",
+   "value": [
+    "Mjölby BS: purpose-built hall opened Jan 2025 (70 % Arvsfonden); shooting windows; 12 and 18 m; kitchen, conference area, workshop, toilet, shower, parent seating, filming area, exercise area; all accessible",
+    "Ortviken BK, Sundsvall: hall next to the outdoor range on Kubikenborgs IP, shooting windows, toilets, cloakroom, storage, social area with kitchen"
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": "Goda exempel",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "AR-indoor-outdoor-colocation-001",
+   "sport": "AR",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "indoor_outdoor_colocation",
+   "criterion_no": 15,
+   "label": "indoor outdoor colocation",
+   "value": "co-locating indoor and outdoor facilities (or good logistics between them) helps keep members, especially youth; shooting windows (shooting from inside out) extend the outdoor season markedly",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/bagskytte",
+   "source_section": "Vår idrottsmiljö / Goda exempel",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "CA-ceiling-002",
+   "sport": "CA",
+   "discipline": "casting distance",
+   "format": "indoor",
+   "criterion": "ceiling_height_m",
+   "criterion_no": 4,
+   "label": "Clear ceiling height",
+   "value": [
+    10,
+    11
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "ceiling_height_m",
+    "op": ">=",
+    "value": 10,
+    "strength": "soft",
+    "note": "often required for indoor distance casting; confirm",
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": "Page: indoor distance casting often needs a 10-11 m ceiling together with the long and wide area, so large football, athletics or fair halls are needed.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": "Aktivitetsytan - längdkastning",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "CA-area-003",
+   "sport": "CA",
+   "discipline": "casting precision",
+   "format": "indoor/outdoor",
+   "criterion": "clear_area_m",
+   "criterion_no": 2,
+   "label": "Clear activity area (L x W)",
+   "value": null,
+   "importance": "not_assessed",
+   "evidence": "missing",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": "Page: precision needs a smaller area than distance but gives no figure. Five precision events (4 casting, 1 fly) can be done indoors and outdoors. Ask Lise-Lotte Janson.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": "Aktivitetsytan - precisionskast",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "CA-surface-001",
+   "sport": "CA",
+   "discipline": "casting",
+   "format": "outdoor",
+   "criterion": "surface",
+   "criterion_no": 5,
+   "label": "surface",
+   "value": "grass (or water); asphalt or gravel work for try-out but wear the equipment; grass must be mown or casts cannot be seen",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": "Vår idrottsmiljö / Underhåll",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "CA-wind-orientation-001",
+   "sport": "CA",
+   "discipline": "casting",
+   "format": "outdoor",
+   "criterion": "wind_orientation",
+   "criterion_no": 6,
+   "label": "wind orientation",
+   "value": "outdoor courses are laid with the wind at the caster's back",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": "Aktivitetsytan - precisionskast",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "CA-minimum-setup-001",
+   "sport": "CA",
+   "discipline": "casting",
+   "format": "all",
+   "criterion": "minimum_setup",
+   "criterion_no": 11,
+   "label": "minimum setup",
+   "value": "can be spontaneous sport: no special flat surface or lines needed (bucket, chalked lanes); site-built targets on schoolyard artificial turf or rubber mat; mobile or fixed targets in parks",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Source of low-threshold pop-up options.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": "Vår idrottsmiljö / Publika banor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "CA-support-spaces-001",
+   "sport": "CA",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "support_spaces",
+   "criterion_no": 12,
+   "label": "Support spaces",
+   "value": [
+    "accessible changing rooms for men and women",
+    "accessible toilets close to the facility",
+    "lockers and storage (size depends on scale)"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Listed under supporting spaces without a must/should split.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": "Stödjande ytor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "CA-water-setting-001",
+   "sport": "CA",
+   "discipline": "fly casting",
+   "format": "all",
+   "criterion": "water_setting",
+   "criterion_no": 1,
+   "label": "water setting",
+   "value": "fly casting is usually done on water (jetty/platform + pool, lake or sea); overhead distance events can be on land or over water; accuracy and Spey events are over water",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting ; zip: Center P - Seven sports and federations for the student team.docx",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "CA-sharing-note-001",
+   "sport": "CA",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "sharing_note",
+   "criterion_no": 15,
+   "label": "sharing note",
+   "value": "casting places can run in parallel with other precision sports (archery, boule, frisbee, shooting); shared areas reduce cost and raise accessibility",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/casting",
+   "source_section": "Vår idrottsmiljö",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "CA-pool-models-001",
+   "sport": "CA",
+   "discipline": "casting pool (water)",
+   "format": "concept models",
+   "criterion": "pool_models",
+   "criterion_no": 2,
+   "label": "pool models",
+   "value": {
+    "small": {
+     "idea": "develop existing water, land and clubhouse; no new pool",
+     "start_package_msek": [
+      0.1,
+      0.4
+     ]
+    },
+    "medium": {
+     "pool_min_m": [
+      110,
+      60
+     ],
+     "depth_cm": 60,
+     "free_zone_around_pool_m": 10,
+     "backcast_zone_m_up_to": 35,
+     "service_building_m2": [
+      50,
+      100
+     ],
+     "parking_spaces": [
+      15,
+      30
+     ],
+     "spectators": [
+      50,
+      100
+     ],
+     "rough_budget_msek": [
+      15,
+      30
+     ]
+    },
+    "large": {
+     "pool_m": [
+      110,
+      110
+     ],
+     "arena_building_m2": [
+      250,
+      400
+     ],
+     "parking_spaces": [
+      100,
+      150
+     ],
+     "rough_budget_msek": "45-70+"
+    }
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "context",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": "Concept page for a casting-pool project in Blekinge; budgets are very preliminary and it is outdoor/water, so rarely relevant for indoor conversions.",
+   "source_url": "https://plats-for-castingsport.framtidens-c-8840.chatgpt.site/",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "CA-small-model-requirements-001",
+   "sport": "CA",
+   "discipline": "all",
+   "format": "concept models",
+   "criterion": "small_model_requirements",
+   "criterion_no": 15,
+   "label": "small model requirements",
+   "value": "needs tenure (ownership or a long-term usage agreement) and clear terms for maintenance, insurance and responsibility; builds on existing clubhouse, lockable storage, simple outdoor seating and existing parking; fixed stands not included",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://plats-for-castingsport.framtidens-c-8840.chatgpt.site/",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-field-dimensions-derived-001",
+   "sport": "FD",
+   "discipline": "ultimate",
+   "format": "indoor (winter)",
+   "criterion": "field_dimensions_derived",
+   "criterion_no": 2,
+   "label": "field dimensions derived",
+   "value": {
+    "handball_court_m": [
+     40,
+     20
+    ],
+    "run_off": "extra area outside the lines preferred"
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "40 x 20 m is the standard size of a full-size handball court; the page itself does not give metres. Value derived by the team.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": null,
+   "quote_sv": null,
+   "provenance": "derived_by_team",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-ceiling-001",
+   "sport": "FD",
+   "discipline": "ultimate",
+   "format": "indoor (winter)",
+   "criterion": "ceiling_height_min_m",
+   "criterion_no": 4,
+   "label": "Clear ceiling height (minimum)",
+   "value": null,
+   "importance": "not_assessed",
+   "evidence": "missing",
+   "use": "gate",
+   "setting": "indoor",
+   "gate": {
+    "site_field": "ceiling_height_m",
+    "op": "threshold_unknown",
+    "value": null,
+    "strength": "unknown",
+    "note": "Required value is not published; verdict must be 'More information needed' for this sport/format",
+    "applies_if": {
+     "setting": "indoor"
+    }
+   },
+   "conditions": "Page asks for a substantial ceiling height ('rejäl takhöjd') without a number. Ask Tomas Burvall / Svenska Ultimateförbundet.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Ultimate",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-field-layout-001",
+   "sport": "FD",
+   "discipline": "ultimate",
+   "format": "outdoor 7v7",
+   "criterion": "field_layout",
+   "criterion_no": 2,
+   "label": "field layout",
+   "value": {
+    "length_m": 100,
+    "width_m": 37,
+    "end_zone_depth_m": 18,
+    "inner_field_m": 64,
+    "note": "U14 plays 5v5 on a proportionally smaller field"
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Ultimate",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-surface-001",
+   "sport": "FD",
+   "discipline": "ultimate",
+   "format": "outdoor",
+   "criterion": "surface",
+   "criterion_no": 5,
+   "label": "surface",
+   "value": "even and short-cut; preferably a football pitch with natural or artificial grass; beach ultimate on natural beaches or on beach-volleyball/handball courts",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Vår idrottsmiljö / Ultimate",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-formats-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "formats",
+   "criterion_no": 2,
+   "label": "formats",
+   "value": {
+    "small": "6-9 holes: small towns, parks, schoolyards (spontaneous sport, try-out)",
+    "club": "18 holes: club operation, competitions, destinations",
+    "combination": "two 9-hole loops played separately or together"
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": "Page: think of accessibility, area and target group rather than number of holes.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Discgolf",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-hole-length-by-level-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "hole_length_by_level",
+   "criterion_no": 3,
+   "label": "hole length by level",
+   "value": {
+    "beginners_schools_m": [
+     40,
+     80
+    ],
+    "recreation_competition_m": [
+     60,
+     120
+    ],
+    "advanced_m_max": 250
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": "Normal hole length 40-250 m; PDF says 50-250 m (see conflicts C2).",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Längd på hålen",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-tee-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "tee",
+   "criterion_no": 3,
+   "label": "tee",
+   "value": {
+    "length_m": [
+     2.5,
+     4
+    ],
+    "width_m": 1.5,
+    "surface": "artificial turf on a timber frame or compacted gravel; concrete slabs also occur"
+   },
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": "PDF says about 2 x 4 m: see conflicts C6. Drainage and anti-slip must work all year.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Utkastplatser",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-basket-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "basket",
+   "criterion_no": 11,
+   "label": "basket",
+   "value": "PDGA-approved basket: galvanised steel, chains in two rows, fixed pole; one per hole",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Målkorgar",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-location-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "location",
+   "criterion_no": null,
+   "label": "location",
+   "value": "parks, forests, ski slopes, grass areas or sports areas; choose by accessibility, nature values and safety",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Var byggs banor?",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-support-spaces-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "support_spaces",
+   "criterion_no": 12,
+   "label": "Support spaces",
+   "value": [
+    "toilet",
+    "preferably at least two changing rooms incl. showers (if not next to a fitness centre)",
+    "drinking water",
+    "seating and social areas",
+    "waste bin"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Stödjande ytor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-safety-extra-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "safety_extra",
+   "criterion_no": 6,
+   "label": "safety extra",
+   "value": "consider wind direction, slope and sight from the tee; temporary signs and barriers at competitions; permanent warning signs for the public",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Säkerhet",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-planning-points-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "course",
+   "criterion": "planning_points",
+   "criterion_no": null,
+   "label": "planning points",
+   "value": [
+    "safety for people and surroundings",
+    "early dialogue with neighbours, clubs, landowners",
+    "inventory of nature values before building",
+    "coordination with existing activities in the area",
+    "long-term management and agreements between municipality and club"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "5 viktiga saker runt banan",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-length-event-001",
+   "sport": "FD",
+   "discipline": "allround",
+   "format": "competition",
+   "criterion": "length_event",
+   "criterion_no": 2,
+   "label": "length event",
+   "value": {
+    "width_m": 100,
+    "length_m": 150,
+    "note": "more is better"
+   },
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "gate",
+   "setting": "outdoor",
+   "gate": {
+    "site_field": "clear_rectangle_m",
+    "op": "fits",
+    "value": [
+     150,
+     100
+    ],
+    "strength": "soft",
+    "note": "length events",
+    "applies_if": {
+     "setting": "outdoor"
+    }
+   },
+   "conditions": "Needs flat, well-trimmed sports field; preferably not wind-sheltered.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Allround",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-event-notes-001",
+   "sport": "FD",
+   "discipline": "allround",
+   "format": "competition",
+   "criterion": "event_notes",
+   "criterion_no": 3,
+   "label": "event notes",
+   "value": "other allround events fit inside the same area; discathon (about 1 km) uses natural obstacles such as trees, lampposts and benches",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Allround",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-dimensions-001",
+   "sport": "FD",
+   "discipline": "double disc court",
+   "format": "all",
+   "criterion": "dimensions",
+   "criterion_no": 3,
+   "label": "dimensions",
+   "value": {
+    "squares_m": [
+     13,
+     13
+    ],
+    "gap_between_squares_m": 17,
+    "footprint_m_derived_by_team": [
+     43,
+     13
+    ]
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Page gives no setting or ceiling. The 43 x 13 m footprint is the team's sum (13 + 17 + 13).",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Begreppsdefinitioner",
+   "quote_sv": null,
+   "provenance": "mixed_page_and_derived",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-dimensions-002",
+   "sport": "FD",
+   "discipline": "guts",
+   "format": "all",
+   "criterion": "dimensions",
+   "criterion_no": 3,
+   "label": "dimensions",
+   "value": {
+    "distance_between_teams_m": 15
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Page gives no setting or ceiling.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Begreppsdefinitioner",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-dimensions-003",
+   "sport": "FD",
+   "discipline": "precision",
+   "format": "all",
+   "criterion": "dimensions",
+   "criterion_no": 3,
+   "label": "dimensions",
+   "value": {
+    "target_m": [
+     1.5,
+     1.5
+    ],
+    "target_height_m": 1,
+    "distance_m": [
+     15.5,
+     31.5
+    ],
+    "throws": 28
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Page gives no setting or ceiling.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Begreppsdefinitioner",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-support-spaces-ultimate-001",
+   "sport": "FD",
+   "discipline": "ultimate / allround",
+   "format": "competition venues",
+   "criterion": "support_spaces_ultimate",
+   "criterion_no": 12,
+   "label": "support spaces ultimate",
+   "value": "like other grass-pitch sports: changing rooms, toilets, clubhouse; good competition venues have large well-kept grass fields, changing rooms, public-transport links and plenty of parking",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Stödjande ytor / Goda exempel",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "FD-examples-001",
+   "sport": "FD",
+   "discipline": "disc golf",
+   "format": "examples",
+   "criterion": "examples",
+   "criterion_no": 15,
+   "label": "examples",
+   "value": [
+    "Ymer Frisbee, Borås: cooperates with other sports on site, sports tourism, individual design per hole",
+    "OrbiTibro, Tibro: course in an underused park, more activity and a safer environment, central location"
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/frisbee",
+   "source_section": "Goda exempel Discgolf",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-range-options-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "indoor",
+   "criterion": "range_options",
+   "criterion_no": 3,
+   "label": "range options",
+   "value": "indoor ranges can combine 10, 25 and 50 m depending on hall size, also on different floors; 25/50 m together with 10 m only if the room is fully bullet-proofed; most indoor ranges are 10 m air-weapon only (easiest site)",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Aktivitetsyta Inomhus",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-sports-hall-integration-001",
+   "sport": "SH",
+   "discipline": "air rifle / air pistol 10 m",
+   "format": "indoor",
+   "criterion": "sports_hall_integration",
+   "criterion_no": 15,
+   "label": "sports hall integration",
+   "value": "in a sports hall, fixed electronic targets can be built into the short end; existing changing rooms and common areas can be used (example: Järla Sporthall, Nacka)",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Aktivitetsyta Inomhus",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-temporary-ranges-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "temporary",
+   "criterion": "temporary_ranges",
+   "criterion_no": 1,
+   "label": "temporary ranges",
+   "value": "temporary ranges are possible in sports halls, ice rinks, congress halls and markets where safety distances behind the target and sideways exist",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Vår idrottsmiljö",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-permanent-locations-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "indoor",
+   "criterion": "permanent_locations",
+   "criterion_no": 1,
+   "label": "permanent locations",
+   "value": "permanent indoor ranges can be built in sports halls, old industrial premises or basements",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Vår idrottsmiljö",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-electronic-targets-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "indoor",
+   "criterion": "electronic_targets",
+   "criterion_no": 11,
+   "label": "electronic targets",
+   "value": "electronic targets are increasingly standard (only some approved for records); monitors at the firing position must adjust in height and sideways",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Elektroniska tavlor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-colours-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "indoor",
+   "criterion": "colours",
+   "criterion_no": 8,
+   "label": "colours",
+   "value": "matt, light colours with reflectance 50-75 %; yellow first choice, green second; avoid windows, glass and shiny objects (reflections); contrasting colours on floors, walls, doors and signs for people with low vision",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Färger",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-lighting-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "indoor",
+   "criterion": "lighting",
+   "criterion_no": 8,
+   "label": "lighting",
+   "value": "good, non-dazzling lighting; luminaires at the targets shielded and directed along the shooting direction",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Belysning",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-light-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "indoor",
+   "criterion": "lighting_lux",
+   "criterion_no": 8,
+   "label": "Lighting (lux)",
+   "value": null,
+   "importance": "not_assessed",
+   "evidence": "missing",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "No lux value on the page: ask for the Måttboken.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Belysning",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-sound-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "indoor",
+   "criterion": "sound",
+   "criterion_no": 7,
+   "label": "sound",
+   "value": "reduce noise with sound traps and absorbent wall/ceiling surfaces (washable acoustic panels, wood-wool or stone-wool); absorbing screens between firing positions are possible",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Ljuddämpning",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-ventilation-001",
+   "sport": "SH",
+   "discipline": "air rifle / air pistol 10 m",
+   "format": "indoor",
+   "criterion": "ventilation",
+   "criterion_no": 9,
+   "label": "ventilation",
+   "value": "natural (self-draught) ventilation works for air-weapon ranges and ranges with 10 firing positions or fewer",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Ventilation",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-ventilation-002",
+   "sport": "SH",
+   "discipline": "powder guns",
+   "format": "indoor",
+   "criterion": "ventilation",
+   "criterion_no": 9,
+   "label": "ventilation",
+   "value": null,
+   "importance": "mandatory",
+   "evidence": "missing",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": "Page says powder-gun indoor ranges have higher ventilation requirements but gives no numbers: ask Björn Bergström.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Ventilation",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-safety-regulation-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "all",
+   "criterion": "safety_regulation",
+   "criterion_no": 6,
+   "label": "safety regulation",
+   "value": "ranges must follow SäkB (safety rules for civilian ranges and field-shooting terrain) and are inspected by the police; a range is not a public place: only authorised persons, warning signs all around",
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "SäkB document is attached on the page but has not been read yet.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Säkerhet",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-accessibility-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "indoor",
+   "criterion": "accessibility",
+   "criterion_no": 10,
+   "label": "accessibility",
+   "value": "shooting tables must be height-adjustable; room to turn a wheelchair or powered chair; door widths for aids, also to storage rooms",
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Aktivitetsyta Inomhus",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-support-spaces-competition-required-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "competition",
+   "criterion": "support_spaces_competition_required",
+   "criterion_no": 12,
+   "label": "support spaces competition required",
+   "value": [
+    "toilets",
+    "changing rooms for women and men with space for two shooting squads",
+    "storage",
+    "public area",
+    "weapon cabinet",
+    "common room for waiting shooters and companions",
+    "kiosk/cafeteria",
+    "Wi-Fi",
+    "electricity",
+    "parking"
+   ],
+   "importance": "mandatory",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Page: a range needs these to be used for competitions.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Skjutbana för tävling",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-support-spaces-other-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "club",
+   "criterion": "support_spaces_other",
+   "criterion_no": 12,
+   "label": "support spaces other",
+   "value": [
+    "clubhouse for outdoor 25-300 m ranges (prize ceremonies, secretariat, meetings, education, cafeteria, weapon cabinet)",
+    "range-officer booth with microphone and loudspeakers on the range",
+    "recycling place with source separation",
+    "parking for bikes and cars, and public transport access"
+   ],
+   "importance": "preferred",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Stödjande ytor",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-international-standard-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "competition",
+   "criterion": "international_standard",
+   "criterion_no": 6,
+   "label": "international standard",
+   "value": "ISSF-standard arenas for EM/VM/World Cups have high requirements: obtain from Svenska Skyttesportförbundet",
+   "importance": "not_assessed",
+   "evidence": "missing",
+   "use": "reason",
+   "setting": "both",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Skjutbana för tävling",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-demand-context-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "all",
+   "criterion": "demand_context",
+   "criterion_no": null,
+   "label": "demand context",
+   "value": {
+    "ranges_registered": "over 1,500",
+    "clubs": "over 900",
+    "note": "severe shortage in metropolitan regions; demand rising from interest and from clubs sharing ranges needing more time",
+    "members_by_age_as_listed": {
+     "7-25": 29000,
+     "26_plus": 83000,
+     "65_plus": 19000
+    }
+   },
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "context",
+   "setting": "both",
+   "gate": null,
+   "conditions": "Age buckets as listed on the page; they may overlap.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Vår idrottsmiljö",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-outdoor-ranges-001",
+   "sport": "SH",
+   "discipline": "all",
+   "format": "outdoor",
+   "criterion": "outdoor_ranges",
+   "criterion_no": 1,
+   "label": "outdoor ranges",
+   "value": [
+    "pistol 25 m",
+    "rifle and pistol 50 m",
+    "rifle 300 m",
+    "clay target (skeet, trap, double trap, Nordic trap, auto trap sporting)",
+    "hunting target 25/50/80 m"
+   ],
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "context",
+   "setting": "outdoor",
+   "gate": null,
+   "conditions": "Mostly in forest, away from houses; rifle and pistol can share a site but not shoot at the same time.",
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Aktivitetsyta Utomhus",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  },
+  {
+   "id": "SH-examples-001",
+   "sport": "SH",
+   "discipline": "air rifle",
+   "format": "indoor",
+   "criterion": "examples",
+   "criterion_no": 15,
+   "label": "examples",
+   "value": "ÖÖ-hallen (Sjöbo): 10 m air-rifle hall + 50 m outdoor range, cloakroom, kitchen, meeting room, changing rooms/WC, weapon storage and maintenance; built 2020; co-location improved training, club feel and leaders' work",
+   "importance": "not_assessed",
+   "evidence": "preliminary",
+   "use": "reason",
+   "setting": "indoor",
+   "gate": null,
+   "conditions": null,
+   "source_url": "https://platsforidrott.se/idrottsspecifika-behov/skyttesport",
+   "source_section": "Goda exempel",
+   "quote_sv": null,
+   "provenance": "page",
+   "origin": "v1_page_recheck"
+  }
+ ],
+ "conflicts": [
+  {
+   "topic": "Archery indoor size",
+   "values": [
+    "30x15 m for training in an existing hall, 40x20 m for competition (web page)",
+    "30x16 building with 25x12 free (web page, dedicated hall)",
+    "40x20 m required in an existing hall (PDF guide)",
+    "25 m long and 10-12 m wide for 12 archers at 18 m (PDF guide FAQ)"
+   ],
+   "likely_reason": "different formats (training vs competition, dedicated vs shared hall)",
+   "ask": "Susanne Lundgren, Swedish Archery Federation",
+   "id": "C1",
+   "related_record_ids": [
+    "AR-area-001",
+    "AR-area-002",
+    "AR-area-004",
+    "AR-area-005",
+    "AR-area-006",
+    "AR-area-003"
+   ]
+  },
+  {
+   "topic": "Disc golf hole length",
+   "values": [
+    "40-250 m (web page)",
+    "50-250 m (PDF guide)"
+   ],
+   "likely_reason": "minor; 40 m is for beginners/schools",
+   "ask": "Tomas Burvall or Svenska Discgolfförbundet (Mattias Nilsson)",
+   "id": "C2",
+   "related_record_ids": [
+    "FD-holelen-001",
+    "FD-hole-length-by-level-001",
+    "FD-fairway-width-m-001"
+   ]
+  },
+  {
+   "topic": "Casting season",
+   "values": [
+    "indoor in winter (seasonal matrix)",
+    "April-October (other review draft)"
+   ],
+   "likely_reason": "discipline-dependent",
+   "ask": "Lise-Lotte Janson, Swedish Casting Federation",
+   "id": "C3",
+   "related_record_ids": [
+    "CA-ceiling-001",
+    "CA-area-001",
+    "CA-area-002",
+    "CA-setting-001",
+    "CA-sharing-partners-named-001",
+    "CA-ceiling-002",
+    "CA-area-003",
+    "CA-surface-001",
+    "CA-wind-orientation-001",
+    "CA-minimum-setup-001",
+    "CA-support-spaces-001",
+    "CA-water-setting-001",
+    "CA-sharing-note-001",
+    "CA-pool-models-001",
+    "CA-small-model-requirements-001"
+   ],
+   "note": "Seasonal matrix says indoor in winter; concept/other drafts say April-October. Fly casting is mostly outdoors/on water; precision events can be indoors."
+  },
+  {
+   "id": "C4",
+   "topic": "Billiards clearance: guidance vs example halls",
+   "values": [
+    "guidance: at least 2 m table-to-wall/column and 1.5 m between tables",
+    "Norrtälje BK: 160 cm to wall, 185 cm between tables",
+    "Umeå BK: 180 cm to wall, 160 cm between tables"
+   ],
+   "likely_reason": "guidance for good play vs real halls squeezed into available rooms",
+   "ask": "Andy Nettleton, Swedish Billiards Federation",
+   "related_record_ids": [
+    "PB-clearance-table-to-wall-001",
+    "PB-clearance-between-tables-001",
+    "PB-distance-example-001"
+   ]
+  },
+  {
+   "id": "C5",
+   "topic": "Boule: sharing the playing area with other sports",
+   "values": [
+    "federation page: the area is relatively robust and can be used by other sports needing similar space",
+    "indoor glued stone-dust surface is permanent and dusty: hard to clear for other sports (team reading, not federation statement)"
+   ],
+   "likely_reason": "outdoor gravel vs indoor glued surface",
+   "ask": "Tommy Gustafsson, Swedish Boule Federation",
+   "related_record_ids": [
+    "BO-sharing-note-001",
+    "BO-surface-001"
+   ]
+  },
+  {
+   "id": "C6",
+   "topic": "Disc golf tee size",
+   "values": [
+    "page: about 2.5-4 m long x 1.5 m wide",
+    "PDF guide: about 2 x 4 m"
+   ],
+   "likely_reason": "minor; different wording",
+   "ask": "Svenska Discgolfförbundet (Mattias Nilsson)",
+   "related_record_ids": [
+    "FD-tee-001",
+    "FD-fairway-width-m-001"
+   ]
+  },
+  {
+   "id": "C7",
+   "topic": "Minigolf federation contact",
+   "values": [
+    "workbook: Anders Olsson",
+    "page: Lena Lindahl (kansli@bangolf.se)"
+   ],
+   "likely_reason": "workbook contact is the Center P contact; page is the federation office",
+   "ask": "Jakob Wikenstål to confirm",
+   "related_record_ids": []
+  }
+ ],
+ "still_missing": [
+  {
+   "item": "Shooting indoor ceiling height, lighting (lux) and ventilation numbers",
+   "where": "Måttboken / ISSF chapter 6 (not found online)",
+   "ask": "Björn Bergström",
+   "record_ids": [
+    "SH-ceiling-001",
+    "SH-light-001",
+    "SH-ventilation-001",
+    "SH-ventilation-002",
+    "SH-dimension-source-001"
+   ]
+  },
+  {
+   "item": "Indoor ultimate ceiling height",
+   "ask": "Tomas Burvall / Svenska Ultimateförbundet",
+   "record_ids": [
+    "FD-ceiling-001"
+   ]
+  },
+  {
+   "item": "Casting indoor minimum ceiling (page: desirable 7-10 m; 10-11 m for distance) and area for precision events",
+   "ask": "Lise-Lotte Janson",
+   "record_ids": [
+    "CA-ceiling-001",
+    "CA-ceiling-002",
+    "CA-area-001",
+    "CA-area-002",
+    "CA-area-003"
+   ]
+  },
+  {
+   "item": "Minigolf indoor ceiling 'at least 4 m' appears only on the web page (stated as 'bör'); confirm hard minimum",
+   "ask": "Anders Olsson",
+   "record_ids": [
+    "MG-ceiling-001"
+   ]
+  },
+  {
+   "item": "SäkB safety regulation not read; needed for any shooting + other-sport combination",
+   "ask": "Björn Bergström",
+   "record_ids": [
+    "SH-safety-regulation-001"
+   ]
+  },
+  {
+   "item": "Fyrishov Hall A and B: only Hall B headline numbers; floor plan PDF not parsed",
+   "ask": "Uppsala municipality / venue",
+   "record_ids": []
+  },
+  {
+   "item": "Combination rules (noise, overlapping safety zones, changeover time, simultaneous use) are not structured per sport pair",
+   "ask": "federations via Jakob Wikenstål",
+   "record_ids": []
+  },
+  {
+   "item": "Local demand data (clubs, population, existing activity, cost, users) is not in the dataset: the tool screens fit, it cannot prove an optimum",
+   "ask": "municipality / local clubs",
+   "record_ids": []
+  }
+ ],
+ "collaboration_model": {
+  "five_steps": [
+   "1 Identify the need and the people involved",
+   "2 Map the conditions",
+   "3 Develop collaboration options",
+   "4 Assess feasibility",
+   "5 Decide the next action"
+  ],
+  "four_forms": [
+   {
+    "id": "F1",
+    "name": "Share functions and resources",
+    "meaning": "dedicated activity areas + shared entrance, reception, meeting room, parking",
+    "check": "access, staffing, capacity, cost responsibilities"
+   },
+   {
+    "id": "F2",
+    "name": "Share spaces and times",
+    "meaning": "several activities use a space at different times or share parts of it",
+    "check": "booking, suitability, safety, storage, leaving the space ready for the next activity"
+   },
+   {
+    "id": "F3",
+    "name": "Share a flexible sports environment",
+    "meaning": "a space deliberately planned for several uses with practical changeover",
+    "check": "equipment handling, storage, technical conditions, time to change"
+   },
+   {
+    "id": "F4",
+    "name": "Share a site, operations and development",
+    "meaning": "organisations coordinate a place and selected tasks (operations, communication, events)",
+    "check": "decision authority, responsibilities, resources, long-term agreements"
+   }
+  ],
+  "scope": {
+   "Small": "focused local solution, few activities or shared functions",
+   "Medium": "shared environment, several activities, dedicated and shared spaces, more coordination",
+   "Large": "larger sports and meeting place for a wider area (schools, public activity, events)",
+   "note": "no fixed numeric thresholds; descriptive aid only"
+  },
+  "six_perspectives": [
+   "1 Site and sport: can the place support the discipline and activity?",
+   "2 Spaces and functions: what needs a dedicated area, what can be shared?",
+   "3 People and social value: who can discover, try and return to the activity?",
+   "4 Use over time: do available times match when people can take part?",
+   "5 Collaboration and operations: who makes it work day to day?",
+   "6 Finance and implementation: what costs and responsibilities need investigation?"
+  ],
+  "result_structure": [
+   "the user's need and the site information used",
+   "a sport/discipline to investigate, or a combination",
+   "reasons it may be relevant, linked to evidence (record ids)",
+   "what could be shared and what needs dedicated space",
+   "missing information, possible conflicts and questions to verify",
+   "next action and who can help"
+  ],
+  "federation_check_vs_local_check": "Federation checks: rules, discipline requirements. Local checks: demand, times, staffing, club, site facts."
+ },
+ "collaboration_hypotheses": [
+  {
+   "id": "H1",
+   "sports": [
+    "PB",
+    "AR"
+   ],
+   "form": "dedicated activity areas + shared entrance",
+   "shared": [
+    "entrance"
+   ],
+   "investigate": [
+    "safe separation",
+    "visitor routes",
+    "accessibility",
+    "opening hours",
+    "responsibilities"
+   ],
+   "source": "workbook sheet '3 collaboration hypotheses'",
+   "form_ids": [
+    "F1"
+   ],
+   "supporting_record_ids": [
+    "PB-support-spaces-001",
+    "AR-support-spaces-001"
+   ]
+  },
+  {
+   "id": "H2",
+   "sports": [
+    "CA",
+    "FD"
+   ],
+   "form": "one activity area used at different times (flying disc discipline to be chosen by the federation)",
+   "shared": [
+    "activity area (time-shared)"
+   ],
+   "investigate": [
+    "discipline-specific space and safety",
+    "surface",
+    "installations",
+    "storage",
+    "changeover"
+   ],
+   "source": "workbook",
+   "form_ids": [
+    "F2",
+    "F3"
+   ],
+   "supporting_record_ids": [
+    "CA-sharing-partners-named-001",
+    "CA-sharing-note-001",
+    "CA-minimum-setup-001"
+   ]
+  },
+  {
+   "id": "H3",
+   "sports": [
+    "BO",
+    "MG"
+   ],
+   "form": "shared meeting room and social space around dedicated areas",
+   "shared": [
+    "meeting room",
+    "social space"
+   ],
+   "investigate": [
+    "proximity",
+    "accessible routes",
+    "season",
+    "staffing",
+    "cleaning",
+    "cost responsibilities"
+   ],
+   "source": "workbook",
+   "form_ids": [
+    "F1"
+   ],
+   "supporting_record_ids": [
+    "MG-sharing-partners-named-001",
+    "BO-support-spaces-001",
+    "MG-sharing-examples-001"
+   ]
+  },
+  {
+   "id": "H4",
+   "sports": [
+    "SH",
+    "BO"
+   ],
+   "form": "time-share the hall space between firing line and target wall",
+   "shared": [
+    "hall (different times)",
+    "changing rooms",
+    "toilets",
+    "cafeteria"
+   ],
+   "investigate": [
+    "SäkB safety rules",
+    "equipment storage",
+    "bullet trap and target wall",
+    "Måttboken dimensions"
+   ],
+   "source": "Shooting Federation facility guide (not in the workbook: our addition)",
+   "form_ids": [
+    "F2"
+   ],
+   "supporting_record_ids": [
+    "SH-sharing-in-same-room-001",
+    "SH-sharing-in-practice-001"
+   ],
+   "warning": "Our addition. Safety (SäkB), bullet trap and target wall, and access control (range is not a public space) must be checked first."
+  },
+  {
+   "id": "H5",
+   "sports": [
+    "SH",
+    "AR"
+   ],
+   "form": "same as H4 with archery",
+   "shared": [
+    "hall (different times)",
+    "support functions"
+   ],
+   "investigate": [
+    "archery shooting wall vs bullet trap",
+    "storage",
+    "changeover"
+   ],
+   "source": "Shooting Federation facility guide (our addition)",
+   "form_ids": [
+    "F2"
+   ],
+   "supporting_record_ids": [
+    "SH-sharing-in-same-room-001",
+    "AR-installations-001",
+    "AR-sharing-partners-named-001"
+   ],
+   "warning": "Our addition. Archery arrow catchers vs bullet trap; shooting access rules apply to any shared entrance."
+  }
+ ],
+ "seasonal_matrix": {
+  "note": "I = indoor emphasis, O = outdoor emphasis (Swedish U), B = both. Preliminary draft; clarify casting with the federation.",
+  "months": [
+   "Jan",
+   "Feb",
+   "Mar",
+   "Apr",
+   "May",
+   "Jun",
+   "Jul",
+   "Aug",
+   "Sep",
+   "Oct",
+   "Nov",
+   "Dec"
+  ],
+  "MG": [
+   "I",
+   "I",
+   "I",
+   "B",
+   "O",
+   "O",
+   "O",
+   "O",
+   "O",
+   "B",
+   "I",
+   "I"
+  ],
+  "PB": [
+   "I",
+   "I",
+   "I",
+   "I",
+   "I",
+   "I",
+   "I",
+   "I",
+   "I",
+   "I",
+   "I",
+   "I"
+  ],
+  "BO": [
+   "I",
+   "I",
+   "I",
+   "B",
+   "O",
+   "O",
+   "O",
+   "O",
+   "B",
+   "B",
+   "I",
+   "I"
+  ],
+  "AR": [
+   "I",
+   "I",
+   "I",
+   "B",
+   "O",
+   "O",
+   "O",
+   "O",
+   "B",
+   "B",
+   "I",
+   "I"
+  ],
+  "CA": [
+   "I",
+   "I",
+   "B",
+   "B",
+   "O",
+   "O",
+   "O",
+   "O",
+   "B",
+   "B",
+   "I",
+   "I"
+  ],
+  "FD": [
+   "B",
+   "B",
+   "B",
+   "B",
+   "O",
+   "O",
+   "O",
+   "O",
+   "B",
+   "B",
+   "B",
+   "B"
+  ],
+  "SH": [
+   "B",
+   "B",
+   "B",
+   "B",
+   "B",
+   "B",
+   "B",
+   "B",
+   "B",
+   "B",
+   "B",
+   "B"
+  ]
+ },
+ "extra_contacts": [
+  {
+   "federation": "Svenska Discgolfförbundet",
+   "contact": "Mattias Nilsson (verksamhetsutvecklare)",
+   "email": "mattias.nilsson@svenskdiscgolf.se"
+  }
+ ],
+ "coordination": {
+  "project_manager": "Jakob Wikenstål (Center P project manager); coordinates project questions and access to federation expertise",
+  "project_owner": "Svenska Castingförbundet"
+ }
+}

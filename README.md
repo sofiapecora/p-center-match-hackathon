@@ -28,15 +28,7 @@ From the project root, install the Python version and dependencies defined in `p
 uv sync
 ```
 
-This creates a `.venv/` folder with all dependencies (currently `pandas`). Run `uv sync` again after pulling changes that modify `pyproject.toml` or `uv.lock`.
-
-## Run the code
-
-Run scripts inside the project environment with `uv run`, without activating the virtual environment manually:
-
-```bash
-uv run main.py
-```
+This creates a `.venv/` folder. Run `uv sync` again after pulling changes that modify `pyproject.toml` or `uv.lock`.
 
 ## Manage dependencies
 
@@ -52,25 +44,19 @@ Remove a package:
 uv remove <package>
 ```
 
-Upgrade a package to the latest allowed version:
-
-```bash
-uv lock --upgrade-package <package>
-uv sync
-```
-
 Commit both `pyproject.toml` and `uv.lock` so everyone gets the same versions.
 
-## Useful commands
+## Project structure
 
-| Command | Purpose |
-| --- | --- |
-| `uv sync` | Install/update the environment from the lock file |
-| `uv run <file.py>` | Run a script in the project environment |
-| `uv add <package>` | Add a dependency |
-| `uv remove <package>` | Remove a dependency |
-| `uv lock` | Update `uv.lock` after editing `pyproject.toml` |
-| `uv python list` | Show available Python versions |
+```
+backend/   FastAPI backend (placeholder)
+frontend/  Streamlit frontend (placeholder)
+data/      Text data files (placeholder)
+tests/     Tests (placeholder)
+docs/      Documentation (placeholder)
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the planned architecture.
 
 ## Requirements
 
