@@ -20,9 +20,10 @@ def receive_chat_upload(
     files: list[UploadFile] = File(..., description="PDF, PNG or JPG files"),
     text: str = Form("", description="Your description of the site / what you want to use it for"),
     location: str = Form("", description="Google Maps link or coordinates 'lat, lon' (optional)"),
-    analyze: bool = Form(False, description="Also run the venue analysis for every site found"),
+    analyze: bool = Form(True, description="Run the venue analysis (sport matching) for every site found"),
 ) -> ChatResponse:
-    """Same as /api/chat, but with real file upload (use this from the /docs page)."""
+    """Same as /api/chat, but with real file upload (use this from the /docs page).
+    The venue analysis runs by default as the last step; each analysis has a plain-text `reply`."""
     pdfs, pdf_names, images, image_names = [], [], [], []
     for f in files:
         data = f.file.read()

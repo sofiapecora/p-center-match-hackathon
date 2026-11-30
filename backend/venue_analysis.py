@@ -27,6 +27,13 @@ suggestions. Do not offer it as an option even if other requirements look fine.
 or fails.
 4. Mark only values that are missing from the venue data as "More information needed". \
 A missing value is not a reason to reject a sport.
+5. Write `reply` as a short, conversational plain-text message to the user based on the \
+results above, in the same language as the venue description.
+6. Also consider social and economic factors in `venue_summary` and `reply`, where the venue \
+description or location information gives them: public transport and walking access, parking, \
+accessibility for people with disabilities, the surrounding area and likely users, and opening \
+hours or operating cost. Use only what the data states. If one of these is not stated, say it \
+is "More information needed" instead of guessing, and do not let it reject a sport on its own.
 """
 
 
