@@ -130,7 +130,7 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
           </>
         )}
         <div className="row">
-          <span className="mono small">PERMANENT INSTALLATIONS</span>
+          <span className="small">Permanent installations</span>
           <Segmented label="Permanent installations allowed (what-if)" value={options.permanentAllowed} onChange={(v) => onOptions({ permanentAllowed: v })} options={[["yes", "Yes"], ["unknown", "Unknown"], ["no", "No"]]} />
           {formats.map((c) => (
             <label key={c} className="field">{name(c)} format
@@ -155,7 +155,7 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
       )}
       {result.fitting && (
         <details className="slab-section">
-          <summary className="mono">WEEKLY USE (TABLE)</summary>
+          <summary>Weekly use (table)</summary>
           <div className="table-wrap" style={{ color: "var(--ink)", background: "var(--paper-3)" }}>
             <table>
               <thead><tr><th>Hall</th>{slotNames.map((n) => <th key={n}>{n}</th>)}</tr></thead>

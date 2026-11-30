@@ -37,10 +37,9 @@ for (const width of [1300, 400]) {
     await expect(page.getByText("waiting for site").first()).toBeVisible();
     await page.screenshot({ path: `tests/screens/${width}-1-empty.png`, fullPage: true });
 
+    // No confirm step: the sample goes straight to the results, with every value editable in 01.
     await page.getByRole("button", { name: "Load Fyrishov sample" }).click();
-    await expect(page.getByRole("heading", { name: /Site card/ })).toBeVisible();
-    await page.screenshot({ path: `tests/screens/${width}-2-site-card.png`, fullPage: true });
-    await page.getByRole("button", { name: "Analyse" }).click();
+    await expect(page.getByRole("button", { name: "Edit Hall B Length" })).toBeVisible();
 
     await expect(page.getByTestId("ledger")).toBeVisible();
     for (const [code, expected] of [["AR", "WI"], ["CA", "WI"], ["PB", "MI"], ["MG", "MI"], ["BO", "MI"]]) expect(await verdict(page, code!)).toBe(expected);
@@ -96,18 +95,13 @@ for (const width of [1300, 400]) {
   });
 }
 
-test("demo data: low-confidence values block analysis until confirmed", async ({ page }) => {
+test("demo data goes straight to results and flags low-confidence values", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Use demo data" }).click();
   await expect(page.getByTestId("demo-tag")).toContainText("DEMO DATA");
-  const analyse = page.getByRole("button", { name: "Analyse" });
-  await expect(analyse).toBeDisabled();
-  await page.screenshot({ path: "tests/screens/1300-demo-confirm.png", fullPage: true });
-  await page.getByRole("button", { name: "Confirm all high-confidence values" }).click();
-  await page.getByRole("checkbox", { name: "Confirm Hall B Columns and obstacles" }).check();
-  await page.getByRole("checkbox", { name: "Confirm Hall A Columns and obstacles" }).check();
-  await analyse.click();
+  await expect(page.getByText("low confidence, check").first()).toBeVisible();
+  await page.screenshot({ path: "tests/screens/1300-demo-results.png", fullPage: true });
   await expect(page.getByTestId("source-tag")).toContainText("Demo data");
   expect(await verdict(page, "AR")).toBe("WI");
   await expect(page.getByText("Follow-up questions are off in demo mode.")).toBeVisible();
@@ -119,17 +113,19 @@ test("typed dimensions work without a model, and an outdoor site has no floor fi
   await page.goto("/");
   await page.getByRole("button", { name: "Type dimensions by hand" }).click();
   for (const [label, value] of [["Hall 1 Length", "30"], ["Hall 1 Width", "18"], ["Hall 1 Clear ceiling height", "6"]]) {
+    await page.getByRole("button", { name: `Edit ${label}`, exact: true }).click();
     await page.getByLabel(label!, { exact: true }).fill(value!);
-    await page.getByLabel(label!, { exact: true }).blur();
+    await page.getByLabel(label!, { exact: true }).press("Enter");
   }
-  await page.getByRole("button", { name: "Analyse" }).click();
   expect(await verdict(page, "AR")).toBe("WI");
   expect(await verdict(page, "CA")).toBe("MI");
 
-  await page.getByRole("button", { name: "Edit site card" }).click();
-  await page.getByLabel("Kind").selectOption("outdoor_area");
+  await page.getByRole("button", { name: "Edit Hall 1 kind" }).click();
+  await page.getByLabel("Hall 1 kind").selectOption("outdoor_area");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Edit Hall 1 Setting" }).click();
   await page.getByLabel("Hall 1 Setting").selectOption("outdoor");
-  await page.getByRole("button", { name: "Analyse" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("No floor fitting for this site.")).toBeVisible();
   expect(await verdict(page, "PB")).toBe("NS");
   expect(errors).toEqual([]);
@@ -141,7 +137,6 @@ test("the guided tour changes evening slots and stops on request", async ({ brow
   const errors = watchErrors(page);
   await page.goto("http://127.0.0.1:8799/");
   await page.getByRole("button", { name: "Load Fyrishov sample" }).click();
-  await page.getByRole("button", { name: "Analyse" }).click();
   await page.getByRole("button", { name: "Play tour" }).click();
   await expect(page.getByRole("button", { name: "Tue and Thu evenings" })).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
   await page.screenshot({ path: "tests/screens/1300-tour.png" });

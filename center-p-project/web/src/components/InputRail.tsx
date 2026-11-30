@@ -49,7 +49,7 @@ export function InputRail({ busy, canRead, onRead, onManual, onSample, onDemo }:
         {place.trim() && !location && <p className="small">Not readable as coordinates or a full map link.</p>}
         {placeNote && <p className="small" role="status">{placeNote}</p>}
         <button type="button" onClick={locate}>Use my location</button>
-        <div className="field"><span className="mono small">PERMANENT INSTALLATIONS ALLOWED?</span>
+        <div className="field"><span className="small dim">Permanent installations allowed?</span>
           <Segmented label="Permanent installations allowed" value={permanent} onChange={setPermanent} options={[["yes", "Yes"], ["unknown", "Unknown"], ["no", "No"]]} />
         </div>
         <button type="submit" disabled={busy || !canRead || (!files.length && !text.trim())}>Read files and text</button>

@@ -6,7 +6,7 @@ import type { Scene, SceneItem, SceneZone } from "./scene.ts";
 
 const FOV = (40 * Math.PI) / 180, NEAR = 0.3;
 const LIGHT = norm([-0.42, 0.85, -0.3]);
-const MONO = '"IBM Plex Mono", monospace';
+const MONO = 'proxima-nova, Arial, Helvetica, sans-serif';
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 

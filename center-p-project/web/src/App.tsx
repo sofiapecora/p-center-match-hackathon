@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { analyze, buildFallback, defaultOptions, emptyZone, type EngineData, type EngineOptions, type EngineResult, type JudgementCheck, type Project, type SiteCard, type SitePatch, type StageTiming } from "@cpm/shared";
 import { api, type Health } from "./api.ts";
 import { InputRail, type UploadRequest } from "./components/InputRail.tsx";
-import { SiteCardEditor, setZoneField, parseField } from "./components/SiteCardEditor.tsx";
+import { SiteData, acceptAll, setZoneField, parseField } from "./components/SiteCardEditor.tsx";
 import { ModelCell } from "./components/ModelCell.tsx";
 import { Ledger, Questions, Reasons, Suggestions, type ChatState, type ExplainState } from "./components/Results.tsx";
-import { Cell, DataContext, Waiting } from "./components/common.tsx";
+import { Cell, DataContext, Flight, Waiting } from "./components/common.tsx";
+import { Banner } from "./brand/Banner.tsx";
 
 type Phase = "empty" | "extracting" | "editing" | "results";
 interface Failure { stage: string; message: string; retry(): void }
@@ -53,10 +54,9 @@ export function App() {
   const canRead = !!health?.hasKey || demo;
 
   const reset = () => { run.current++; setPhase("empty"); setDraft(null); setSite(null); setConfirmed(null); setOptions(null); setJudgements(undefined); setExplain(NO_EXPLANATION); setChat(NO_CHAT); setFailure(null); setProgress([]); setDemo(!!health?.demo); setSlot(0); setSelected(0); setJudgeNote(""); };
-  const edit = (card: SiteCard) => { run.current++; setDraft(card); setPhase("editing"); setFailure(null); };
-
+  // There is no confirm step: a loaded, read or typed site goes straight to the results.
   const loadSample = async () => {
-    try { setDemo(!!health?.demo); edit(await api.sample()); }
+    try { const useDemo = !!health?.demo; setDemo(useDemo); analyse(acceptAll(await api.sample()), undefined, useDemo); }
     catch (e) { setFailure({ stage: "load sample", message: (e as Error).message, retry: loadSample }); }
   };
 
@@ -74,7 +74,8 @@ export function App() {
       const out = await api.extract(form, (message) => id === run.current && setProgress((p) => [...p, { message, at: Date.now() - started }]));
       if (id !== run.current) return;
       setRunLog((log) => [...log, ...out.timings, { stage: "extract total", model: out.source, ms: out.totalMs }]);
-      setDraft(out.siteCard); setPhase("editing");
+      setDraft(out.siteCard);
+      analyse(acceptAll(out.siteCard), undefined, useDemo);
     } catch (e) {
       if (id !== run.current) return;
       setPhase("empty");
@@ -104,7 +105,7 @@ export function App() {
     }
   }, [data, health]);
 
-  const analyse = async (card: SiteCard, keep?: Partial<EngineOptions>) => {
+  const analyse = async (card: SiteCard, keep?: Partial<EngineOptions>, useDemo = demo) => {
     if (!data) return;
     const id = ++run.current;
     const base = { ...defaultOptions(data, card.project.permanent_installations_allowed), ...keep };
@@ -114,7 +115,7 @@ export function App() {
     setExplain({ ...NO_EXPLANATION, running: true, progress: ["Checking text requirements."] });
     setFocus(analyze(copy, data, opts).candidates[0]?.sports[0] ?? data.config.sport_order[0]!);
     let checks: JudgementCheck[] | undefined;
-    if (!demo && health?.hasKey) {
+    if (!useDemo && health?.hasKey) {
       try {
         const out = await api.analyze({ siteCard: copy, options: opts, judge: true });
         if (id !== run.current) return;
@@ -127,7 +128,7 @@ export function App() {
         if (out.judgement === "failed") setJudgeNote(`Text requirements were not checked: ${out.message}`);
       } catch (e) { setJudgeNote(`Text requirements were not checked: ${(e as Error).message}`); }
     } else setJudgeNote("Text requirements are not judged without a live model. Only the numeric gates are applied; read the verify lists.");
-    if (id === run.current) await writeSuggestions(copy, opts, checks, demo);
+    if (id === run.current) await writeSuggestions(copy, opts, checks, useDemo);
   };
 
   const changed = () => setExplain((s) => (s.done ? { ...s, stale: true } : s));
@@ -199,9 +200,10 @@ export function App() {
   return (
     <DataContext.Provider value={{ data, openRecord: setRecord }}>
       <a className="skip" href="#content">Skip to content</a>
+      <Banner />
       <div className="sheet">
         <header className="title-block">
-          <div className="wide"><span className="k">Center P Match</span><h1>Site screening</h1></div>
+          <div className="head"><h1>Site screening</h1></div>
           <div className="wide"><span className="k">Project · site</span><span className="v">{project?.name ?? "no site loaded"}{project?.municipality ? ` · ${project.municipality}` : ""}</span></div>
           <div><span className="k">Sheet</span><span className="v">1/1</span></div>
           <div><span className="k">Date</span><span className="v">{new Date().toISOString().slice(0, 10)}</span></div>
@@ -219,24 +221,16 @@ export function App() {
             </div></div>
           )}
 
-          {phase === "editing" && draft ? (
-            <Cell n="01" title="Site card: check and confirm" className="c-wide" aside={<span>values are used only when confirmed</span>}>
-              <SiteCardEditor card={draft} onChange={setDraft} onAnalyse={() => analyse(draft)} onCancel={reset} busy={false} />
-            </Cell>
-          ) : phase === "results" && result && site && options ? (
+          {phase === "results" && result && site && options ? (
             <>
               <Cell n="01" title="Input" className="c-input">
                 <div className="cell-body stack">
-                  <div className="table-wrap"><table>
-                    <thead><tr><th>Space</th><th>L × W m</th><th>Ceiling m</th></tr></thead>
-                    <tbody>{result.zones.map((z) => <tr key={z.id}><td>{z.name}<div className="small dim">{z.surface || "surface unknown"}</div></td><td className="num">{z.L ?? "?"} × {z.W ?? "?"}</td><td className="num">{z.ceiling ?? "unknown"}</td></tr>)}</tbody>
-                  </table></div>
                   {dirty && <p className="tag">what-if values shown</p>}
                   {judgeNote && <p className="small" role="status">{judgeNote}</p>}
-                  <button type="button" onClick={() => edit(structuredClone(confirmed!))}>Edit site card</button>
+                  <SiteData card={confirmed!} onChange={(card, field) => analyse(card, field === "permanent_installations_allowed" ? { format: options.format } : { format: options.format, permanentAllowed: options.permanentAllowed })} />
                   <button type="button" onClick={reset}>New site</button>
                   <details>
-                    <summary className="mono">RUN LOG ({runLog.length})</summary>
+                    <summary>Run log ({runLog.length})</summary>
                     <div className="table-wrap"><table><thead><tr><th>Stage</th><th>Model or source</th><th>Seconds</th><th>Tokens in/out/cached</th></tr></thead>
                       <tbody>{runLog.map((t, i) => <tr key={i}><td>{t.stage}</td><td>{t.model}</td><td className="num">{(t.ms / 1000).toFixed(1)}</td><td className="num">{"inputTokens" in t && t.inputTokens != null ? `${t.inputTokens}/${t.outputTokens}/${t.cacheReadTokens}` : ""}</td></tr>)}</tbody></table></div>
                   </details>
@@ -259,13 +253,14 @@ export function App() {
               <Cell n="01" title="Input" className="c-input">
                 {phase === "extracting" ? (
                   <div className="cell-body">
+                    <Flight label="Reading the site" />
                     <ol className="progress" aria-live="polite">{progress.map((p, i) => <li key={i}><span>{(p.at / 1000).toFixed(1)} s</span><span>{p.message}</span></li>)}</ol>
-                    <p className="mono small">reading…</p>
+                    <p className="small dim">Reading…</p>
                     <button type="button" onClick={reset}>Cancel</button>
                   </div>
                 ) : (
                   <InputRail busy={false} canRead={canRead} onSample={loadSample} onDemo={() => read(null, true)} onRead={(r) => read(r, demo && !health?.hasKey)}
-                    onManual={(type) => { setDemo(!!health?.demo); edit({ project: { type, permanent_installations_allowed: "unknown" }, zones: [{ ...emptyZone(1), ...(type === "outdoor" ? { name: "Outdoor area", kind: "outdoor_area" as const, setting: "outdoor" as const } : {}) }], shared_support: [], missing: [], conflicts: [], notes: [] }); }} />
+                    onManual={(type) => { const useDemo = !!health?.demo; setDemo(useDemo); analyse({ project: { type, permanent_installations_allowed: "unknown" }, zones: [{ ...emptyZone(1), ...(type === "outdoor" ? { name: "Outdoor area", kind: "outdoor_area" as const, setting: "outdoor" as const } : {}) }], shared_support: [], missing: [], conflicts: [], notes: [] }, undefined, useDemo); }} />
                 )}
               </Cell>
               <Cell n="02" title="Model" className="c-model slab"><p className="waiting" style={{ color: "var(--slab-ink)", minHeight: "60vh" }}>waiting for site</p></Cell>
@@ -278,7 +273,7 @@ export function App() {
         </main>
         <footer className="footer">
           <p>{FOOTER}</p>
-          <p>All requirement values are preliminary unless a record says federation_verified. The sharing table and some footprints are team estimates. Shooting ceiling, lighting and ventilation numbers and the indoor Ultimate ceiling are missing from the data. Floor fitting covers rectangular indoor halls only: no columns, doors, irregular rooms or outdoor layouts. Floor-plan reading depends on printed dimensions, and every value must be confirmed by a person.</p>
+          <p>All requirement values are preliminary unless a record says federation_verified. The sharing table and some footprints are team estimates. Shooting ceiling, lighting and ventilation numbers and the indoor Ultimate ceiling are missing from the data. Floor fitting covers rectangular indoor halls only: no columns, doors, irregular rooms or outdoor layouts. Floor-plan reading depends on printed dimensions: check every value read from a file, especially those flagged as low confidence, and edit it in 01.</p>
         </footer>
       </div>
       {shownRecord && (

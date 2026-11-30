@@ -1,19 +1,28 @@
+/*
+ * Palette and type shared with the Streamlit prototype (branch ts/matching-mock-frontend):
+ * https://coolors.co/43c59e-f7f4f3-3d7068-14453d-040f0f, Proxima Nova as on rf.se.
+ * The old names are kept so components and the 3D renderer pick the new values up unchanged.
+ */
 :root {
-  --paper: #D9DCC3;
-  --paper-2: #C9CDAE;
-  --paper-3: #E7E9D6;
-  --ink: #10211F;
-  --ink-2: #3D4B47;
-  --slab: #0E2220;
-  --slab-ink: #D9DCC3;
-  --go: #C6F000;
+  --paper: #F7F4F3;   /* page ground */
+  --paper-2: #EEF0EE; /* quiet fill: headers, user chat turns */
+  --paper-3: #FFFFFF; /* fields and raised surfaces */
+  --ink: #040F0F;     /* text and structural rules */
+  --ink-2: #3D7068;   /* teal: secondary text */
+  --hair: #C9D3D0;    /* hairline between rows: teal mixed 25 % into paper */
+  --pine: #14453D;    /* buttons and links */
+  --mint: #43C59E;    /* the accent: "worth investigating", focus bars */
+  --wash: color-mix(in srgb, var(--mint) 18%, #FFFFFF);
+  --slab: #14453D;    /* the model stage */
+  --slab-ink: #F7F4F3;
+  --go: #43C59E;
   --maybe: #E3A400;
   --no: #B3341B;
-  --no-ink: #E7E9D6;
-  --hi: #0B5C5A;
-  --rule: 1px solid var(--ink);
-  --rule-2: 2px solid var(--ink);
-  /* sport data colours: plan and 3D only, never verdicts */
+  --no-ink: #FFFFFF;
+  --hi: #14453D;
+  --rule: 1px solid var(--hair);
+  --rule-2: 1px solid var(--ink);
+  /* sport data colours: plan, 3D and pictograms, never verdicts */
   --PB: #3E5C99;
   --AR: #C2562B;
   --BO: #8A6D1F;
@@ -21,7 +30,8 @@
   --CA: #0E7C86;
   --FD: #7B4B94;
   --SH: #A3243B;
-  --display: "Big Shoulders Display", sans-serif;
-  --mono: "IBM Plex Mono", monospace;
-  --body: "IBM Plex Sans Condensed", sans-serif;
+  --sans: proxima-nova, Arial, Helvetica, sans-serif;
+  --display: var(--sans);
+  --mono: var(--sans);
+  --body: var(--sans);
 }

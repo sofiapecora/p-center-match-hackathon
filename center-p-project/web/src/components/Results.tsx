@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { VERDICT_LABEL, assess, makeContext, pairOf, variantOf, type EngineResult, type ExplainResult, type SitePatch, type SiteCard } from "@cpm/shared";
 import type { ExplainDone } from "../api.ts";
-import { Cell, Cited, Rid, Stamp, Swatch, useData } from "./common.tsx";
+import { Cell, Cited, Flight, Rid, Stamp, Swatch, useData } from "./common.tsx";
 
 export function Ledger({ result, focus, onFocus, onToggle }: { result: EngineResult; focus: string; onFocus(c: string): void; onToggle(c: string, on: boolean): void }) {
   const { data } = useData();
@@ -44,7 +44,8 @@ export function Suggestions({ result, explain, selected, onSelect, onShow, onRew
       <div className="cell-body suggestion">
         {explain.running && (
           <div aria-live="polite">
-            <p className="mono small">{explain.progress.at(-1) ?? "Starting…"}</p>
+            <Flight label="Writing the suggestions" />
+            <p className="small dim">{explain.progress.at(-1) ?? "Starting…"}</p>
             {explain.draft && <><p className="small">Draft, not yet checked:</p><div className="draft">{explain.draft.slice(-1500)}</div></>}
           </div>
         )}
@@ -98,7 +99,7 @@ export function Questions({ explanation, site, chat, canAsk, askNote, onAsk, onP
         {site.missing.length > 0 && <><h4>Not found in the site sources</h4><ul>{site.missing.map((m) => <li key={m}>{m}</li>)}</ul></>}
         <h4>Ask a follow-up</h4>
         <div className="chat" aria-live="polite">
-          {chat.turns.map((t, i) => <div key={i} className={t.role}><span className="mono small">{t.role === "user" ? "YOU" : t.checked === false ? "TOOL (check failed)" : "TOOL"}: </span><Cited text={t.content} /></div>)}
+          {chat.turns.map((t, i) => <div key={i} className={t.role}><span className="mono small">{t.role === "user" ? "You" : t.checked === false ? "Tool (check failed)" : "Tool"}: </span><Cited text={t.content} /></div>)}
           {chat.patches.map((p) => (
             <div key={`${p.zoneId}.${p.field}`} className="patch">
               <p>Proposed change: <strong>{zoneName(p.zoneId)} · {p.field} = {p.value}</strong> <span className="small">({p.source})</span></p>
