@@ -40,18 +40,14 @@ export function Rid({ id }: { id: string }) {
 }
 
 const ID = /\[?\b([A-Z]{2}-[A-Za-z0-9-]*-\d{3})\b\]?/g;
-/** Text whose record ids become buttons; ids listed beside the text are appended if absent from it. */
-export function Cited({ text, ids = [] }: { text: string; ids?: string[] }) {
-  const parts: ReactNode[] = [];
-  const seen = new Set<string>();
-  let last = 0;
-  for (const m of text.matchAll(ID)) {
-    parts.push(text.slice(last, m.index), <Rid key={m.index} id={m[1]!} />);
-    seen.add(m[1]!);
-    last = m.index + m[0].length;
-  }
-  parts.push(text.slice(last));
-  return <>{parts}{ids.filter((id) => !seen.has(id)).map((id) => <Rid key={id} id={id} />)}</>;
+/**
+ * Text as a reader sees it: record ids such as [CA-area-001] are taken out, with the spaces they leave.
+ * The ids still travel with the data and the server still checks them; the full records are in the
+ * reasons panel (click a sport in the ledger).
+ */
+export function Cited({ text }: { text: string; ids?: string[] }) {
+  const clean = text.replace(ID, "").replace(/\(\s*[,;]?\s*\)/g, "").replace(/\s+([.,;:)])/g, "$1").replace(/\s{2,}/g, " ").trim();
+  return <>{clean}</>;
 }
 
 export function Segmented<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [NoInfer<T>, string][]; onChange(v: NoInfer<T>): void }) {

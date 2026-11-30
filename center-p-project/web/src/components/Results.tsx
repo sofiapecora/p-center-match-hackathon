@@ -38,7 +38,7 @@ export function Suggestions({ result, explain, selected, onSelect, onShow, onRew
   const s = list[Math.min(selected, list.length - 1)];
   const candidate = s && result.candidates.find((c) => [...c.sports].sort().join() === [...s.sports].sort().join());
   return (
-    <Cell n="04" title="Suggestions" className="c-sugg" aside={done && <span className="tag dark" data-testid="source-tag">
+    <Cell n="04" title="Suggestions" className="c-sugg" aside={done && <span className="sr-only" data-testid="source-tag">
       {done.source === "llm" ? "AI text, checked against records" : done.source === "demo" ? `Demo data: ${done.demoKind}` : "Built from records, no AI text"}
     </span>}>
       <div className="cell-body suggestion">
