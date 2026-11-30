@@ -2,7 +2,7 @@
 
 ## Structure
 
-- **App:** a single Streamlit app, `streamlit_app.py`, that handles both the UI and the logic in one process. There is no separate backend. It sets the page config and logo, loads `ui/theme.css`, sets up the session state and runs the navigation. The navigation menu is hidden: the flow is linear, so the pages link to each other with buttons.
+- **App:** a single Streamlit app, `streamlit_app.py`, that handles both the UI and the logic in one process. There is no separate backend. It sets the page config, loads `ui/theme.css`, draws the banner (logo and a stick-figure scene of the sports, from `ui/pictograms.py`), sets up the session state and runs the navigation. The navigation menu is hidden: the flow is linear, so the pages link to each other with buttons.
 - **Pages:** `app_pages/request.py` takes the unstructured request (free text plus PNG, JPG or WebP images); `app_pages/results.py` shows the matches. The results page has a top bar with an Overview tab (all matches side by side, plus open questions from the platform) and one tab per match (large concept plan, reasoning, checks against the request, and questions for that match). Without a result it shows an empty state with links to the request page and the example.
 - **Matching:** mocked for now, see below. `utils/matching.py` defines the result shape (`MatchResult`, `Match`, `Zone`, ...) and `mock_match`.
 - **Plans:** `utils/plans.py` turns a match's zones into an SVG floor plan, one SVG unit per metre. `detailed=False` draws only the building, for the overview cards; `detailed=True` draws a plan sheet with grid axes, dimensions, scale bar, area schedule and title block, for the match tab.

@@ -30,6 +30,68 @@
 .cpm-ruled,
 .cpm-checks { padding-left: 0 !important; }
 
+/* ---------- Banner ---------- */
+
+/* A band across the full window, like the header on rf.se, in a pale mint
+   wash: the colour of the team sketch's left-to-right fade at about 85%
+   across. The border-image paints it past the content edges without
+   widening the page. */
+.cpm-banner {
+  --cpm-wash: color-mix(in srgb, var(--cpm-mint) 18%, #FFFFFF);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  padding: 12px 0;
+  margin-bottom: 24px;
+  border-image: conic-gradient(var(--cpm-wash) 0 0) fill 0 / / 100vmax 100vmax 0;
+}
+
+.cpm-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--cpm-ink);
+  white-space: nowrap;
+}
+
+/* Pine, not teal: it holds up better on the mint. */
+.cpm-brand em { font-style: normal; color: var(--cpm-pine); }
+.cpm-logo-mark { width: 44px; height: 44px; flex: none; }
+
+/* The stick-figure scene (ui/pictograms.py): the figures spread out over
+   the rest of the row, out to the right edge of the window. They zigzag
+   between the top and bottom of the banner, each --s rows high and tilted by
+   --tilt (set per figure in ui/blocks.py). The negative right margin is the
+   gap between the content and the window edge, less 8px: 100vw counts a
+   classic scrollbar, which would otherwise push the page sideways. The row
+   height shrinks with the window, so the figures stay beside the logo down
+   to tablet widths; below that they move under it. */
+.cpm-scene {
+  --row: clamp(29px, 2.9vw, 41px);
+  flex: 1 1 440px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: calc(var(--row) * 2.3);
+  margin-right: calc((100% - 100vw) / 2 + 8px);
+}
+
+.cpm-part {
+  display: block;
+  flex: none;
+  height: calc(var(--row) * var(--s));
+  width: auto;
+  transform: rotate(var(--tilt));
+}
+
+.cpm-top { align-self: flex-start; }
+.cpm-bottom { align-self: flex-end; }
+
 /* ---------- Type ---------- */
 
 .cpm-page-head h1,
@@ -391,7 +453,6 @@
 
 .st-key-read_back details {
   border: 0;
-  border-top: 1px solid var(--cpm-ink);
   border-bottom: 1px solid var(--cpm-hair);
   border-radius: 0;
   background: transparent;
@@ -476,6 +537,10 @@
 }
 
 @media (max-width: 640px) {
+  .cpm-brand { font-size: 24px; }
+  .cpm-logo-mark { width: 36px; height: 36px; }
+  .cpm-scene { --row: 30px; }
+
   [class*="st-key-sheet_"]:not(.st-key-sheet_1) {
     border-left: 0;
     padding-left: 0;
@@ -655,4 +720,9 @@
   margin-right: 8px;
   border: 1.5px solid var(--cpm-pine);
   box-sizing: border-box;
+}
+
+/* Small phones: the figures shrink again so the row still fits. */
+@media (max-width: 420px) {
+  .cpm-scene { --row: 22px; }
 }

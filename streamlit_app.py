@@ -9,10 +9,13 @@ from pathlib import Path
 
 import streamlit as st
 
+from ui import blocks
+
 st.set_page_config(page_title="Center P Match", page_icon=":material/adjust:", layout="wide")
-st.logo("assets/logo.svg", size="large")
 # Styles for the display blocks in ui/blocks.py; a CSS-only st.html takes no space.
 st.html(Path(__file__).with_name("ui") / "theme.css")
+# The banner with the logo and the sports, above every page.
+st.html(blocks.banner())
 
 # Per-user state shared by both pages.
 st.session_state.setdefault("result", None)

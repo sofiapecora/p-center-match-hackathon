@@ -11,7 +11,8 @@ from collections.abc import Iterable, Sequence
 from datetime import date
 from html import escape
 
-from utils.matching import Check, Fact, Match, Question, Site
+from ui.pictograms import HEIGHT, PICTOGRAMS, SCENE, Placement, part_data_uri, svg_data_uri
+from utils.matching import CENTER_P_SPORTS, Check, Fact, Match, Question, Site
 
 THOUSANDS = "\u00a0"  # no-break space, Swedish style: 1 824 m² (a narrow one nearly vanishes in some fonts)
 
@@ -32,6 +33,39 @@ def _e(text: str) -> str:
     return escape(text, quote=True)
 
 
+LOGO_MARK = svg_data_uri(
+    '<rect width="32" height="32" fill="#14453D"/>'
+    '<circle cx="16" cy="16" r="9" fill="none" stroke="#43C59E" stroke-width="2"/>'
+    '<circle cx="16" cy="16" r="3" fill="#43C59E"/>',
+    32,
+    32,
+)
+SCENE_IMAGES = tuple((placement, part_data_uri(placement)) for placement in SCENE)
+
+
+def _scene_part(placement: Placement, src: str) -> str:
+    """One stick figure, sized in banner rows and tilted (see .cpm-scene)."""
+    width = PICTOGRAMS[placement.part].width
+    style = f"--s: {placement.scale}; --tilt: {placement.tilt}deg"
+    return (
+        f'<img class="cpm-part cpm-{placement.row}" src="{src}" alt="" '
+        f'width="{width}" height="{HEIGHT}" style="{style}">'
+    )
+
+
+def banner() -> str:
+    """Top banner: the logo, then stick figures playing the sports Center P supports."""
+    label = "Stick figures playing " + ", ".join(sport.lower() for sport in CENTER_P_SPORTS)
+    parts = "".join(_scene_part(placement, src) for placement, src in SCENE_IMAGES)
+    return (
+        '<header class="cpm-banner">'
+        f'<div class="cpm-brand"><img class="cpm-logo-mark" src="{LOGO_MARK}" alt="" width="44" height="44">'
+        "<span>Center P<br><em>Match</em></span></div>"
+        f'<div class="cpm-scene" role="img" aria-label="{_e(label)}">{parts}</div>'
+        "</header>"
+    )
+
+
 def page_title(title: str) -> str:
     """Page heading. The lead goes separately (see `lead`), in the left column."""
     return f'<header class="cpm-page-head"><h1>{_e(title)}</h1></header>'
@@ -43,25 +77,6 @@ def lead(text: str) -> str:
 
 def site_title(site: Site) -> str:
     return f'<h1 class="cpm-site-title">{_e(site.name)}</h1>'
-
-
-def facts_row(items: Sequence[tuple[str, str]]) -> str:
-    """A ruled row of label/value pairs, like a drawing's title block."""
-    cells = "".join(f"<div><dt>{_e(label)}</dt><dd>{_e(value)}</dd></div>" for label, value in items)
-    return f'<dl class="cpm-facts">{cells}</dl>'
-
-
-def request_facts(site: Site, request_id: str, created: date, options: int) -> str:
-    return facts_row(
-        [
-            ("Address", site.address),
-            ("Floor area", m2(site.floor_area)),
-            ("Clear height", f"{site.clear_height_m:.1f} m"),
-            ("Options", str(options)),
-            ("Request", request_id),
-            ("Date", iso(created)),
-        ]
-    )
 
 
 def facts_table(facts: Iterable[Fact]) -> str:

@@ -164,7 +164,6 @@ with st.container(horizontal=True, vertical_alignment="bottom"):
     st.html(blocks.site_title(site))
     if st.button("New request", key="new_request", icon=":material/add:"):
         st.switch_page("app_pages/request.py")
-st.html(blocks.request_facts(site, result.request_id, result.created, len(result.matches)))
 
 with st.expander("What we read from your request", key="read_back"):
     st.html(blocks.facts_table(result.facts))
