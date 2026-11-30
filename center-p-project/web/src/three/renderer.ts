@@ -98,7 +98,6 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
       b.line([...outline, outline[0]!].map(([x, z]) => [x, 0.01, z] as Vec), pal.line, 2, { layer: 1, ord: 0.7, a: 0.9 });
     } else {
       b.rect(x0, zf, h.L, h.W, 0, pal.floor, { layer: 0.5, ord: 0.5 });
-      for (let z = zf + 0.8; z < zf + h.W; z += 0.8) b.line([[x0, 0.005, z], [x0 + h.L, 0.005, z]], pal.line, 0.5, { layer: 1, ord: 0.6, a: 0.08 });
       b.line([[x0, 0.01, zf], [x0 + h.L, 0.01, zf], [x0 + h.L, 0.01, zf + h.W], [x0, 0.01, zf + h.W], [x0, 0.01, zf]], pal.line, 2, { layer: 1, ord: 0.7, a: 0.9 });
     }
     const stand = (dir: -1 | 1, edge: number) => {
@@ -209,7 +208,9 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
     const d = it.data, b = makeBuilder(d.rotated, 1, alpha, null);
     const known = d.needs.filter((n) => n.value != null).sort((a, c) => a.value! - c.value!);
     const col = sportColour(d.code), px = d.a + 0.7, active = hover === d.key || pinned === d.key;
-    if (known.length) {
+    // Kept quiet: a sport's ceiling ruler shows only when it is hovered or picked, or when a need is above the ceiling.
+    const over = known.some((n) => h.z.ceilingKnown && n.value! > h.roof + 0.001);
+    if (known.length && (active || over)) {
       b.line([[px, 0, 0], [px, known.at(-1)!.value!, 0]], col, 1.6, { dash: [4, 3] });
       for (const n of known) {
         const bad = h.z.ceilingKnown && n.value! > h.roof + 0.001, c = bad ? pal.alert : col;
@@ -271,9 +272,6 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
           b.line([[ax, 0, az], [ax, Y, az]], pal.line, 1, { a: 0.35 });
         }
         b.line([...outline, outline[0]!].map(([x, z]) => [x, Y, z] as Vec), pal.line, 1.6, { a: h.z.ceilingKnown ? 0.7 : 0.25, dash: h.z.ceilingKnown ? null : [6, 6] });
-        if (cam.pitch < 1.1) for (let z = h.zFloor + 4; z < h.zFloor + h.W - 2; z += 6) for (let x = x0 + 4; x < x0 + L - 2; x += 6) {
-          if (pointInPolygon(outline, x + 0.8, z + 0.15)) b.box(x, Y - 0.35, z, 1.6, 0.1, 0.3, [250, 244, 214], { emit: true, sh: false, nokey: true });
-        }
       } else {
       // Walls that face away from the camera, as a faint backdrop.
       const walls: [Vec, Vec, Vec, Vec, Vec][] = [
@@ -286,14 +284,12 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
       }
       b.line([[x0, Y, zs], [x0 + L, Y, zs], [x0 + L, Y, ze], [x0, Y, ze], [x0, Y, zs]], pal.line, 1.6, { a: h.z.ceilingKnown ? 0.7 : 0.25, dash: h.z.ceilingKnown ? null : [6, 6] });
       for (const [x, z] of [[x0, zs], [x0 + L, zs], [x0 + L, ze], [x0, ze]] as const) b.line([[x, 0, z], [x, Y, z]], pal.line, 1, { a: 0.35 });
-      for (let x = x0 + 6; x < x0 + L - 1; x += 6) b.line([[x, Y, zs], [x, Y, ze]], pal.line, 0.7, { a: 0.2 });
-      if (cam.pitch < 1.1) for (const zr of [0.25, 0.5, 0.75].map((t) => zs + (ze - zs) * t)) for (let x = x0 + 4; x < x0 + L - 2; x += 6) b.box(x, Y - 0.35, zr - 0.15, 1.6, 0.1, 0.3, [250, 244, 214], { emit: true, sh: false, nokey: true });
       }
       const zf = h.zFloor;
       b.line([[x0 - 1.6, 0, zf], [x0 - 1.6, Y, zf]], pal.line, 2, { a: 0.9 });
       b.line([[x0 - 2.1, Y, zf], [x0 - 1.1, Y, zf]], pal.line, 2, { a: 0.9 });
       b.line([[x0 - 2.1, 0, zf], [x0 - 1.1, 0, zf]], pal.line, 2, { a: 0.9 });
-      b.text(x0 - 1.6, Y / 2, zf, `${h.z.name} · ${h.z.ceilingKnown ? `ceiling ${h.roof.toFixed(1)} m` : "ceiling unknown"}`, pal.line, { size: 12, tag: true });
+      b.text(x0 - 1.6, Y / 2, zf, `${h.z.name} · ${h.z.ceilingKnown ? `${h.roof.toFixed(1)} m` : "height unknown"}`, pal.line, { size: 12, tag: true });
       const metres = (v: number) => `${v.toFixed(v % 1 ? 1 : 0)} m`;
       b.text(x0 + L / 2, 0.05, ze + 0.9, metres(h.L), pal.mute, { size: 12 });
       b.text(x0 + L + 1.6, 0.05, zf + h.W / 2, metres(h.W), pal.mute, { size: 12 });
@@ -302,7 +298,6 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
     for (let i = 0; i < halls.length - 1; i++) {
       const z0 = halls[i]!.zEnd + 0.6, z1 = halls[i + 1]!.zStart - 0.6, b = makeBuilder(false, 1, 1, null);
       b.rect(bounds.maxL * 0.12, z0, bounds.maxL * 0.76, z1 - z0, 0.01, pal.line, { a: 0.07, ord: 0.9 });
-      if (W >= 560) b.text(bounds.maxL * 0.25, 0.1, (z0 + z1) / 2, "Shared support spaces (not modelled)", pal.mute, { size: 11 });
       for (const f of b.out) list.push({ f, dx: 0, dz: 0, it: null });
     }
     for (const it of items.values()) {
@@ -413,7 +408,8 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
       const v = toView([(d.rotated ? d.b : d.a) / 2, (it.top || 1) + 0.9, (d.rotated ? d.a : d.b) / 2], it.dx, it.dz);
       if (v[2] < NEAR) continue;
       const q = toScreen(v), mark = d.verdict === "WI" ? "OK?" : d.verdict === "MI" ? "?" : "NO";
-      const label = W < 560 ? d.name : `${d.name}  ${d.l} × ${d.w} m`;
+      const hotPlate = hover === d.key || pinned === d.key;
+      const label = hotPlate && W >= 560 ? `${d.name}  ${d.l} × ${d.w} m` : d.name;
       c.font = `600 12px ${MONO}`;
       const bw = c.measureText(label).width + 20 + 34, bh = 24;
       let x = clamp(q[0] - bw / 2, 2, Math.max(2, W - bw - 2)), y = q[1] - bh / 2;
@@ -423,7 +419,7 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
       const alpha = d.ghost ? 0.92 : 1, hot = hover === d.key || pinned === d.key;
       c.fillStyle = rgba(pal.paper, alpha); c.fillRect(x, y, bw, bh);
       c.fillStyle = rgba(sportColour(d.code), alpha); c.fillRect(x, y, 6, bh);
-      c.setLineDash(d.ghost ? [4, 3] : []); c.strokeStyle = rgba(pal.ink, 1); c.lineWidth = hot ? 3 : 1.5; c.strokeRect(x, y, bw, bh); c.setLineDash([]);
+      c.setLineDash(d.ghost ? [4, 3] : []); c.strokeStyle = rgba(pal.ink, hot ? 1 : 0.35); c.lineWidth = hot ? 2.5 : 1; c.strokeRect(x, y, bw, bh); c.setLineDash([]);
       c.textAlign = "left"; c.fillStyle = rgba(pal.ink, 1); c.fillText(label, x + 13, y + bh / 2 + 0.5);
       c.fillStyle = rgba(d.verdict === "WI" ? pal.go : d.verdict === "MI" ? pal.maybe : pal.no, 1); c.fillRect(x + bw - 30, y + 3, 27, bh - 6);
       c.textAlign = "center"; c.fillStyle = rgba(d.verdict === "NS" ? pal.paper : pal.ink, 1); c.fillText(mark, x + bw - 16.5, y + bh / 2 + 0.5);

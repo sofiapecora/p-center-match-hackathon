@@ -246,11 +246,6 @@ export function App() {
                   {judgeNote && <p className="small" role="status">{judgeNote}</p>}
                   <SiteData card={confirmed!} onChange={(card, field) => analyse(card, field === "permanent_installations_allowed" ? { format: options.format } : { format: options.format, permanentAllowed: options.permanentAllowed })} />
                   <button type="button" onClick={reset}>New site</button>
-                  <details>
-                    <summary>Run log ({runLog.length})</summary>
-                    <div className="table-wrap"><table><thead><tr><th>Stage</th><th>Model or source</th><th>Seconds</th><th>Tokens in/out/cached</th></tr></thead>
-                      <tbody>{runLog.map((t, i) => <tr key={i}><td>{t.stage}</td><td>{t.model}</td><td className="num">{(t.ms / 1000).toFixed(1)}</td><td className="num">{"inputTokens" in t && t.inputTokens != null ? `${t.inputTokens}/${t.outputTokens}/${t.cacheReadTokens}` : ""}</td></tr>)}</tbody></table></div>
-                  </details>
                 </div>
               </Cell>
               <ModelCell result={result} site={site} options={options} slot={slot} view={view} dirty={dirty}

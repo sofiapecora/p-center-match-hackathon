@@ -45,8 +45,8 @@ export function Suggestions({ result, explain, selected, onSelect, onShow, onRew
         {explain.running && (
           <div aria-live="polite">
             <Flight label="Writing the suggestions" />
-            <p className="small dim">{explain.progress.at(-1) ?? "Starting…"}</p>
-            {explain.draft && <><p className="small">Draft, not yet checked:</p><div className="draft">{explain.draft.slice(-1500)}</div></>}
+            {/* Server progress ("Draft failed 2 check(s)…") and the unchecked draft stay out of view. */}
+            <p className="small dim">Writing suggestions…</p>
           </div>
         )}
         {explain.stale && !explain.running && (
