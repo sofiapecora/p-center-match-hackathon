@@ -61,7 +61,12 @@ class ChatRequest(BaseModel):
 # Field names follow `site_card_schema` in data/center_p_requirements_v1.json,
 # because the gate tests there read exactly these fields.
 # --------------------------------------------------------------------------- #
-Provenance = Literal["stated", "derived_from_drawing", "assumed", "unknown"]
+# stated = document text, derived_from_drawing = printed on a plan, measured_from_drawing =
+# measured on a plan with its scale (approximate), user_provided = the user's own description,
+# map_data = OpenStreetMap around the location (surroundings, not the building),
+# assumed = rule from the requirements data (with a note), unknown = not found
+Provenance = Literal["stated", "derived_from_drawing", "measured_from_drawing", "user_provided", "map_data",
+                     "assumed", "unknown"]
 
 
 class CardValue(BaseModel):
@@ -89,6 +94,10 @@ class SiteCard(BaseModel):
     parking: CardValue
     available_hours: CardValue
     existing_users: CardValue
+    sport_candidate: CardValue = Field(
+        default_factory=CardValue,
+        description="From a plan: does the space look usable for sport (true/false), with the reason in note",
+    )
     details: dict[str, list[str]] = Field(
         default_factory=dict,
         description="Other facts by criterion: accessibility, support_spaces, spectators, lighting, ...",
@@ -101,16 +110,28 @@ class Location(BaseModel):
     """Parsed site location input."""
 
     raw: str
-    kind: Literal["coordinates", "google_maps_link", "unparsed"]
+    kind: Literal["coordinates", "google_maps_link", "osm_link", "unparsed"]
     lat: float | None = None
     lon: float | None = None
     note: str | None = None
 
 
-class PlanReport(BaseModel):
+class PlanSpaceSummary(BaseModel):
+    name: str
+    kind: str
+    sport_candidate: bool
+    reason: str
+    printed_sizes: str | None = Field(default=None, description="e.g. '42 x 21 m, 882 m2, ceiling 9.9 m'")
+
+
+class PlanSummary(BaseModel):
+    """A plan that was read (PDF drawing page or an image file): the spaces on it, no description."""
+
     file: str
-    page: int | None
-    report: str = Field(description="Image Parsing Agent output (plain text)")
+    page: int | None = Field(description="PDF page, null for an image file")
+    image_type: str
+    title: str | None = None
+    spaces: list[PlanSpaceSummary]
 
 
 class ChatResponse(BaseModel):
@@ -124,7 +145,7 @@ class ChatResponse(BaseModel):
     facility: SiteCard | None = Field(
         default=None, description="Facts about the facility as a whole (parking, lifts, toilets, ...)"
     )
-    plan_reports: list[PlanReport] = Field(default_factory=list)
+    plans: list[PlanSummary] = Field(default_factory=list, description="Spaces read from plans/drawings")
     unassigned_facts: list[str] = Field(
         default_factory=list, description="Facts found in the documents that could not be tied to a place"
     )

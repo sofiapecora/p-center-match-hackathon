@@ -7,8 +7,8 @@ import pytest
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
-from centerp_match.ingest import parse_inputs
-from centerp_match.ingest.extract import extract_pdf
+from backend.ingest import parse_inputs
+from backend.ingest.extract import extract_pdf
 
 
 @pytest.fixture
@@ -58,13 +58,13 @@ def test_no_llm_mode(site_pdf: Path):
     b = parse_inputs([site_pdf], user_text="Vi vill bygga om lokalen.", use_llm=False)
     assert b.text[0].source == "user"
     assert any(t.source == "pdf_text" for t in b.text)
-    assert len(b.images) == 1
+    assert len(b.images) == 1       # the drawing page, unread (no LLM)
     assert b.warnings
 
 
 
 def test_regex_text_filter_keeps_facts_only():
-    from centerp_match.ingest.text_filter import select_text_regex
+    from backend.ingest.text_filter import select_text_regex
 
     page = "Välkommen till vår fina arena!\nHall B: 42x21 meter (882 kvm), sviktande sportgolv.\nHall B: fri takhöjd 9,9 meter.\nKontakta oss gärna."
     kept = [t.text for t in select_text_regex(page, "f.pdf", 1)]
@@ -72,7 +72,7 @@ def test_regex_text_filter_keeps_facts_only():
 
 
 def test_quote_verification():
-    from centerp_match.ingest.text_filter import quote_in_page
+    from backend.ingest.text_filter import quote_in_page
 
     page = "Golvyta\nHall B: 42x21 meter (882 kvm), sviktande\nsportgolv.\nYta 1 200 m²"
     assert quote_in_page("Hall B: 42x21 meter (882 kvm), sviktande sportgolv.", page)
@@ -81,7 +81,7 @@ def test_quote_verification():
 
 
 def test_value_in_sources():
-    from centerp_match.ingest.structure import value_in_sources
+    from backend.ingest.structure import value_in_sources
 
     src = ["Hall B: 42x21 meter (882 kvm), sviktande sportgolv.", "Hall A – max 3 500 personer."]
     assert value_in_sources("42", 42.0, src)

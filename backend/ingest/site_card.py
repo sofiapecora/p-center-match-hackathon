@@ -21,25 +21,17 @@ CARD_KINDS = {"hall", "room", "outdoor_area", "building", "combined"}
 GATE_FIELDS = ["setting", "ceiling_height_m", "dimensions_m", "usable_area_m2", "clear_rectangle_m",
                "surface", "available_hours"]
 # zone field -> detail group shown under `details`
+# zone field -> detail group (soft requirements in the requirements data)
 DETAIL_GROUPS = {
     "accessibility": "accessibility",
     "storage_support_spaces": "support_spaces",
-    "spectators": "spectators",
-    "safety_space_separation": "safety_separation",
-    "lighting": "lighting",
-    "sound_noise": "sound_noise",
     "ventilation": "ventilation",
-    "installations_changeover": "installations",
-    "rigging_load_capacity": "installations",
-    "power_supply": "installations",
-    "entrances": "entrances_access",
-    "loading_access": "entrances_access",
-    "public_transport": "entrances_access",
-    "shared_functions": "shared_functions",
-    "owner_operator": "owner_operator",
-    "planning_status": "planning_status",
-    "location": "location",
-    "other": "other",
+    "sound_noise": "sound_noise",
+    "lighting": "lighting",
+    "power_supply": "power",
+    "spectators": "spectators",
+    "neighbours": "neighbours",
+    "public_transport": "public_transport",
 }
 FACILITY_NOTE = "facility-wide"
 _NEGATIVE = ("no ", "none", "inga ", "ingen ", "inte ", "not ", "without ", "utan ")
@@ -61,13 +53,22 @@ def _fmt(f: Fact) -> str:
 
 
 def _prov(facts: list[Fact]) -> str:
-    return "stated" if any(f.provenance == "stated" for f in facts) else "derived_from_drawing"
+    """Strongest source wins: document text > floor plan > the user's own description."""
+    for p in _TRUST:
+        if any(f.provenance == p for f in facts):
+            return p
+    return "unknown"
+
+
+_TRUST = ("stated", "derived_from_drawing", "user_provided", "measured_from_drawing")
 
 
 def _number(facts: list[Fact]) -> CardValue:
     nums = [f for f in facts if f.number is not None]
     if not nums:
         return CardValue()
+    best = min(_TRUST.index(f.provenance) for f in nums)       # only the most reliable source type
+    nums = [f for f in nums if _TRUST.index(f.provenance) == best]
     values = sorted({f.number for f in nums})
     note = "approximate (ca)" if any(f.approximate for f in nums) else None
     if len(values) > 1:
@@ -79,11 +80,10 @@ def _number(facts: list[Fact]) -> CardValue:
 def _text(facts: list[Fact], inherited: bool = False) -> CardValue:
     if not facts:
         return CardValue()
-    return CardValue(
-        value="; ".join(_fmt(f) for f in facts),
-        provenance=_prov(facts),
-        note=FACILITY_NOTE if inherited else None,
-    )
+    prov = _prov(facts)
+    # mixed sources: tag the items that don't come from the main source
+    parts = [_fmt(f) + ("" if f.provenance == prov else f" [{f.provenance}]") for f in facts]
+    return CardValue(value="; ".join(parts), provenance=prov, note=FACILITY_NOTE if inherited else None)
 
 
 def _build_card(zone: Zone, site: Zone | None) -> SiteCard:
@@ -108,7 +108,9 @@ def _build_card(zone: Zone, site: Zone | None) -> SiteCard:
     length, width = _number(own("clear_length")), _number(own("clear_width"))
     dims = CardValue()
     if length.value is not None and width.value is not None:
-        dims = CardValue(value=[length.value, width.value], provenance=_prov(own("clear_length") + own("clear_width")))
+        side_facts = own("clear_length") + own("clear_width")
+        dims = CardValue(value=[length.value, width.value], provenance=_prov(side_facts),
+                         note="approximate (ca)" if any(f.approximate for f in side_facts) else None)
     elif length.value is not None or width.value is not None:
         dims = CardValue(note=f"only one side stated: length={length.value}, width={width.value}")
 
@@ -129,6 +131,10 @@ def _build_card(zone: Zone, site: Zone | None) -> SiteCard:
             rect = CardValue(value=dims.value, provenance=_prov(obstacle_facts),
                              note=f"full floor; {obstacles.value}")
             max_len = CardValue(value=dims.value[0], provenance=rect.provenance, note=rect.note)
+        elif dims.provenance == "measured_from_drawing":
+            rect = CardValue(value=dims.value, provenance="measured_from_drawing",
+                             note="box around the space on the plan; irregular rooms have a smaller free area")
+            max_len = CardValue(value=dims.value[0], provenance="measured_from_drawing", note=rect.note)
         else:
             rect = CardValue(value=dims.value, provenance="assumed",
                              note="no columns or obstacles mentioned in the documents; check on site")
@@ -163,7 +169,8 @@ def _build_card(zone: Zone, site: Zone | None) -> SiteCard:
 
     for field, group in DETAIL_GROUPS.items():
         for f in own(field):      # facility-wide details live once in `facility`
-            card.details.setdefault(group, []).append(_fmt(f))
+            tag = " [user_provided]" if f.provenance == "user_provided" else ""
+            card.details.setdefault(group, []).append(_fmt(f) + tag)
 
     card.missing = [k for k in GATE_FIELDS if getattr(card, k).value is None]
     return card
@@ -206,3 +213,55 @@ def card_to_venue_text(card: SiteCard, facility: SiteCard | None = None) -> str:
         for group, items in facility.details.items():
             lines.append(f"{group}: " + "; ".join(items))
     return "\n".join(lines)
+
+
+MAP_TAG = " [map_data]"
+
+
+def apply_map_facts(cards: list[SiteCard], facility: SiteCard | None, facts: dict[str, list[str]]) -> None:
+    """Add surroundings from the map lookup. Never overwrites document or user values.
+
+    - parking: filled only on cards where it is still unknown
+    - public_transport / neighbours: about the whole site -> the facility card (or each card)
+    - terrain / water_nearby: only relevant outdoors -> cards whose setting is not indoor
+    """
+    if not facts:
+        return
+    if facts.get("parking"):
+        for card in cards + ([facility] if facility else []):
+            if card.parking.value is None:
+                card.parking = CardValue(value=facts["parking"][0], provenance="map_data",
+                                         note="OpenStreetMap, surroundings of the location")
+    site_targets = [facility] if facility else cards
+    for group in ("public_transport", "neighbours"):
+        for card in site_targets:
+            card.details.setdefault(group, []).extend(item + MAP_TAG for item in facts.get(group, []))
+    for card in cards:
+        if card.setting.value != "indoor":
+            for group in ("terrain", "water_nearby"):
+                if facts.get(group):
+                    card.details.setdefault(group, []).extend(item + MAP_TAG for item in facts[group])
+
+
+def empty_card(name: str, kind: str = "building", note: str | None = None) -> SiteCard:
+    """A card with every value unknown (e.g. when only a location is known)."""
+    unknown = {f: CardValue() for f in SiteCard.model_fields if SiteCard.model_fields[f].annotation is CardValue}
+    card = SiteCard(name=name, kind=kind, **unknown)
+    if note:
+        card.details["address"] = [note + MAP_TAG]
+    card.missing = list(GATE_FIELDS)
+    return card
+
+
+def _key(name: str) -> str:
+    return "".join(ch for ch in name.casefold() if ch.isalnum())
+
+
+def apply_plan_hints(cards: list[SiteCard], plans: list) -> None:
+    """Plan says whether a space looks usable for sport -> `sport_candidate` on the matching card."""
+    for plan in plans:
+        for space in plan.reading.spaces:
+            for card in cards:
+                if _key(card.name) == _key(space.name) and card.sport_candidate.value is None:
+                    card.sport_candidate = CardValue(value=space.sport_candidate,
+                                                     provenance="derived_from_drawing", note=space.sport_reason)

@@ -28,8 +28,8 @@ def client() -> anthropic.Anthropic:
     return _client
 
 
-def _cache_file(parts: list[str]) -> Path:
-    key = hashlib.sha256("|".join([MODEL, EFFORT, *parts]).encode()).hexdigest()
+def _cache_file(parts: list[str], effort: str) -> Path:
+    key = hashlib.sha256("|".join([MODEL, effort, *parts]).encode()).hexdigest()
     return CACHE_DIR / f"{key}.json"
 
 
@@ -43,9 +43,11 @@ def parse(
     use_cache: bool = True,
     max_tokens: int = 8000,
     stream: bool = False,
+    effort: str | None = None,
 ) -> T:
     """One structured-output call, cached on disk by cache_key + model + effort."""
-    cache_file = _cache_file(cache_key)
+    effort = effort or EFFORT
+    cache_file = _cache_file(cache_key, effort)
     if use_cache and cache_file.exists():
         return schema.model_validate_json(cache_file.read_text())
 
@@ -53,7 +55,7 @@ def parse(
         model=MODEL,
         max_tokens=max_tokens,
         thinking={"type": "adaptive"},
-        output_config={"effort": EFFORT},
+        output_config={"effort": effort},
         system=system,
         messages=[{"role": "user", "content": content}],
         output_format=schema,
@@ -90,55 +92,3 @@ def parse(
         cache_file.parent.mkdir(parents=True, exist_ok=True)
         cache_file.write_text(json.dumps(result.model_dump(mode="json"), ensure_ascii=False, indent=2))
     return result
-
-
-def text(
-    *,
-    label: str,
-    system: str,
-    content: list[dict],
-    cache_key: list[str],
-    use_cache: bool = True,
-    max_tokens: int = 32000,
-) -> str:
-    """One plain-text call (streamed), cached on disk."""
-    cache_file = _cache_file(cache_key).with_suffix(".txt")
-    if use_cache and cache_file.exists():
-        return cache_file.read_text()
-    kwargs = dict(
-        model=MODEL,
-        max_tokens=max_tokens,
-        thinking={"type": "adaptive"},
-        output_config={"effort": EFFORT},
-        system=system,
-        messages=[{"role": "user", "content": content}],
-    )
-    try:
-        if USE_FALLBACKS:
-            with client().beta.messages.stream(
-                betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs
-            ) as s:
-                response = s.get_final_message()
-        else:
-            with client().messages.stream(**kwargs) as s:
-                response = s.get_final_message()
-    except anthropic.BadRequestError as e:
-        raise LLMError(f"{label}: bad request: {e.message}") from e
-    except anthropic.RateLimitError as e:
-        raise LLMError(f"{label}: rate limited after retries") from e
-    except anthropic.APIStatusError as e:
-        raise LLMError(f"{label}: API error {e.status_code}: {e.message}") from e
-    except anthropic.APIConnectionError as e:
-        raise LLMError(f"{label}: connection error") from e
-
-    if response.stop_reason == "refusal":
-        raise LLMError(f"{label}: model refused")
-    out = "".join(b.text for b in response.content if b.type == "text")
-    if response.stop_reason == "max_tokens":
-        out += "\n\n[TRUNCATED: output hit max_tokens]"
-    if not out.strip():
-        raise LLMError(f"{label}: empty response (stop_reason={response.stop_reason})")
-    if use_cache and response.stop_reason != "max_tokens":
-        cache_file.parent.mkdir(parents=True, exist_ok=True)
-        cache_file.write_text(out)
-    return out

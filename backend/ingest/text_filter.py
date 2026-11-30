@@ -12,32 +12,41 @@ import re
 from . import llm
 from .models import PageTextSelection, TextItem
 
-PROMPT_VERSION = "text-v1"
+PROMPT_VERSION = "text-v2"
+EFFORT = "low"      # verbatim selection is a simple task; low effort keeps it fast
 
 SYSTEM_PROMPT = """\
-You read one page of a Swedish municipal document (detailed plan, planning programme, \
-building drawing, venue factsheet, premises plan, strategy) for a tool that matches sites \
-to precision sports (minigolf, billiards, pétanque, archery, casting, flying disc, shooting).
+You read one page of a Swedish municipal or venue document for a tool that matches sites to \
+precision sports (minigolf, billiards, pétanque, archery, casting, flying disc, shooting).
 
-Select ONLY the passages that state facts about a concrete site, area, building, hall or room:
-- dimensions (längd, bredd, mått, "42x21 meter"), areas (m², kvm, BTA, BRA, planområde), \
-ceiling height (takhöjd, fri höjd, undertak)
-- surface / floor (golv, sviktgolv, betong, asfalt, konstgräs, grus), columns/obstacles (pelare)
-- rooms and support spaces (hall, förråd, omklädningsrum, toalett/WC/RWC, kök, servering, \
-mötesrum, entré, reception, lastkaj), spectators (läktare, publikkapacitet)
-- accessibility (hiss, ramp, handikapptoalett, tillgänglighetsanpassad, ledstråk)
-- lighting, ventilation, noise/acoustics, fixed installations, load/rigging capacity
-- opening hours, season, booking, owner/operator
-- parking, public transport, location/address
-- planning status and dates (detaljplan, samråd, granskning, antagen, laga kraft, överklagad)
+Select ONLY passages that state one of these facts about a concrete site, hall, room or area:
+- setting: inomhus / utomhus, or what kind of space it is (hall, lokal, plan, park)
+- dimensions (längd, bredd, mått, "42x21 meter"), area (m², kvm, BTA, golvyta, spelyta)
+- ceiling height (takhöjd, fri höjd, rumshöjd, undertak)
+- obstacles: pelare, columns, internal walls, level changes, slopes
+- surface / floor: material, levelness, floor load (golv, sviktgolv, betong, asfalt, \
+konstgräs, gräs, grus, stenmjöl, bärighet)
+- water access: sjö, hav, bassäng, brygga
+- support spaces: förråd/storage, omklädningsrum, toalett/WC/RWC, dusch
+- accessibility: hiss (only that it exists), ramp, handikapptoalett, tillgänglighetsanpassad, \
+step-free route, door widths
+- ventilation; sound/noise/acoustics (buller, akustik); lighting (lux, daylight, windows, \
+mörkläggning/blackout)
+- power: eluttag, electricity (only that it exists / where)
+- spectators: läktare, seats, publikkapacitet
+- neighbours: adjacent homes, schools, paths, roads, noise-sensitive uses
+- availability and current use: öppettider, säsong, bokning, who uses it today
+- parking (parkering, platser), public transport (kollektivtrafik, hållplats)
+- alterations: what can be changed / rebuilt
 
-Skip: general prose, marketing, policy goals, visions, contact details, page headers/footers, \
-table-of-contents, and anything not about a specific place.
+Skip everything else, including: lift cabin sizes, loading docks, rigging/ceiling load points, \
+internet, PA/sound systems, catering, owners and contact details, planning process and dates, \
+prices, history, marketing, policy goals, headers/footers, tables of contents.
 
 Rules:
 - `quote` must be copied EXACTLY from the page text (same words, numbers, decimal commas). \
 Do not paraphrase, translate, fix typos or merge text from different places. Keep each quote \
-short: one fact or one small group of related facts (one line up to a few sentences).
+short: one fact or one small group of related facts.
 - Set `zone` when the passage is about a specific hall/room/area (e.g. "Hall B"); never \
 merge facts of different halls into one quote.
 - If the page has nothing relevant, return an empty list.
@@ -67,8 +76,10 @@ def select_text_llm(
         system=SYSTEM_PROMPT,
         content=[{"type": "text", "text": f"File {file}, page {page}.\n\n<page_text>\n{page_text}\n</page_text>"}],
         schema=PageTextSelection,
-        cache_key=["text", PROMPT_VERSION, file, str(page), page_text],
+        cache_key=["text", PROMPT_VERSION, EFFORT, file, str(page), page_text],
         use_cache=use_cache,
+        effort=EFFORT,
+        max_tokens=4000,
     )
     items, rejected = [], 0
     for s in sel.snippets:
@@ -89,13 +100,13 @@ _NUM_UNIT = re.compile(
     re.IGNORECASE,
 )
 _KEYWORDS = re.compile(
-    r"\b(yta|area|bta|bra|loa|nta|mått|längd|bredd|spelyta|aktivitetsyta|planområde|"
-    r"takhöjd|fri höjd|rumshöjd|undertak|golv|sviktgolv|sviktande|betong|asfalt|konstgräs|"
-    r"grus|stenmjöl|pelare|förråd|omklädning\w*|toalett\w*|wc|rwc|handikapptoalett|hiss\w*|"
-    r"ramp|tillgänglig\w*|ledstråk|läktare\w*|publik\w*|ventilation|belysning|buller|akustik|"
-    r"parkering\w*|kollektivtrafik|hållplats|öppettider|säsong|bokning|fastighetsägare|"
-    r"förvaltare|detaljplan|plankarta|planbeskrivning|planprogram|bygglov|samråd|granskning|"
-    r"antagen|laga kraft|överklagad)\b",
+    r"\b(inomhus|utomhus|yta|area|bta|bra|golvyta|mått|längd|bredd|spelyta|aktivitetsyta|"
+    r"takhöjd|fri höjd|rumshöjd|undertak|golv|sviktgolv|sviktande|betong|asfalt|konstgräs|gräs|"
+    r"grus|stenmjöl|bärighet|pelare|sjö|brygga|bassäng|förråd|omklädning\w*|toalett\w*|wc|rwc|"
+    r"dusch|handikapptoalett|hiss\w*|ramp|tillgänglig\w*|ledstråk|läktare\w*|publik\w*|"
+    r"ventilation|belysning|dagsljus|fönster|mörkläggning|buller|akustik|eluttag|el|"
+    r"bostäder|grannar|parkering\w*|kollektivtrafik|hållplats|öppettider|säsong|bokning|"
+    r"ombyggnad|hall|idrottshall|sporthall|lokal)\b",
     re.IGNORECASE,
 )
 
@@ -109,3 +120,8 @@ def select_text_regex(page_text: str, file: str, page: int) -> list[TextItem]:
         if _NUM_UNIT.search(line) or _KEYWORDS.search(line):
             items.append(TextItem(source="pdf_text", text=line, file=file, page=page, method="regex"))
     return items
+
+
+def has_candidates(page_text: str) -> bool:
+    """Cheap pre-check: a page with no number+unit and no site keyword is skipped (no LLM call)."""
+    return bool(_NUM_UNIT.search(page_text) or _KEYWORDS.search(page_text))

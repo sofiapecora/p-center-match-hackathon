@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +33,13 @@ def parse_inputs(
     use_cache: bool = True,
 ) -> ParsedBundle:
     bundle = ParsedBundle()
+    t0 = time.perf_counter()
+
+    def lap(stage: str) -> None:
+        nonlocal t0
+        now = time.perf_counter()
+        bundle.timings_s[stage] = round(now - t0, 1)
+        t0 = now
 
     # ---- 1. split every input into page texts and images₁ ----------------------
     if user_text and user_text.strip():
@@ -45,7 +53,7 @@ def parse_inputs(
             info, texts, imgs = extract_pdf_bytes(f.name, f.data)
             bundle.docs.append(info)
             pages.extend(texts)
-            images1.extend(imgs)
+            images1.extend(imgs)      # drawing/scanned/photo pages + larger embedded images
             for pno, kind in info.page_kinds.items():
                 if kind == "scanned":
                     bundle.warnings.append(
@@ -53,11 +61,12 @@ def parse_inputs(
                     )
         else:
             try:
-                images1.append(extract_image_bytes(f.name, f.data))
+                images1.append(extract_image_bytes(f.name, f.data))   # a plan given as its own file
             except Exception:
                 bundle.warnings.append(f"{f.name}: not a PDF, PNG or JPG, skipped")
 
     page_text = {(t.file, t.page): t.text for t in pages}
+    lap("extract")
 
     # ---- no LLM: regex text filter, images pass through unselected --------------
     if not use_llm:
@@ -72,12 +81,14 @@ def parse_inputs(
         return bundle
 
     # ---- 2. text: keep only important passages ----------------------------------
-    # ---- 3. images: keep only plans/drawings -------------------------------------
+    # ---- 3. images: is it a plan? -> read its spaces (one call per image) ---------
     from .llm import LLMError
-    from .text_filter import select_text_llm
-    from .vision import select_image
+    from .plan_reader import read_and_measure
+    from .text_filter import has_candidates, select_text_llm
 
     def text_job(t: TextItem):
+        if not has_candidates(t.text):        # no numbers/units, no site keywords -> no LLM call
+            return t, [], 0, None
         try:
             items, rejected = select_text_llm(t.text, t.file, t.page, use_cache=use_cache)
             return t, items, rejected, None
@@ -87,15 +98,17 @@ def parse_inputs(
     def image_job(item: ImageItem):
         ctx = page_text.get((item.file, item.page), "") if item.page else ""
         try:
-            return item, select_image(item, ctx, use_cache=use_cache), None
+            return item, read_and_measure(item, ctx, use_cache=use_cache), None
         except LLMError as e:
             return item, None, str(e)
 
+    # text pages and images are independent: all in parallel
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
         text_futures = [pool.submit(text_job, t) for t in pages]
         image_futures = [pool.submit(image_job, i) for i in images1]
         text_results = [f.result() for f in text_futures]
         image_results = [f.result() for f in image_futures]
+    lap("text_and_plans")
 
     for page, items, rejected, err in text_results:
         if err is not None:
@@ -110,72 +123,39 @@ def parse_inputs(
                 "verbatim in the page text and were discarded"
             )
 
-    for item, selection, err in image_results:
+    for item, plan, err in image_results:
         if err is not None:
-            # Fail open: keep the image so a human can still look at it.
-            bundle.warnings.append(f"image selection failed, image kept: {err}")
-            bundle.images.append(item)
+            bundle.warnings.append(f"plan reading failed, image skipped: {err}")
             continue
-        item.selection = selection
-        if selection.relevant:
+        item.reading = plan.reading
+        if plan.reading.is_plan:
             bundle.images.append(item)
+            bundle.plans.append(plan)
+            if plan.scale_check:
+                bundle.warnings.append(f"{item.image_id}: {plan.scale_check}")
+            bundle.warnings.extend(f"{item.image_id}: {r} (ignored)" for r in plan.rejected)
+            if plan.low_resolution:
+                bundle.warnings.append(f"{item.image_id}: low-resolution image; printed values such as "
+                                       "ceiling heights may be misread - check them or upload a sharper plan")
         else:
             bundle.dropped_images.append(
-                DroppedImage(image_id=item.image_id, file=item.file, page=item.page, reason=selection.reason)
+                DroppedImage(image_id=item.image_id, file=item.file, page=item.page, reason=plan.reading.reason)
             )
 
-    # ---- 4. image parsing agent: one report per kept plan/drawing ----------------
-    # ---- 5. structure: passages + plan reports -> parameters per zone ------------
-    from .floorplan import parse_plan_image
-    from .structure import structure_document
+    # ---- 4. structure: passages + plan spaces + user text -> parameters per zone ----
+    from .structure import structure_all
 
     pdf_items = [t for t in bundle.text if t.source == "pdf_text"]
     for n, t in enumerate(pdf_items, start=1):
         t.source_id = f"S{n}"
 
-    def image_context(item: ImageItem) -> str:
-        parts = []
-        if user_text:
-            parts.append(f"User description: {user_text}")
-        if item.page and (item.file, item.page) in page_text:
-            parts.append(f"Text on PDF page {item.page}:\n{page_text[(item.file, item.page)]}")
-        others = [t for t in pdf_items if t.file == item.file and t.page != item.page]
-        if others:
-            parts.append("Important passages from other pages of the document:\n" + "\n".join(
-                f"- (p{t.page}) {' '.join(t.text.split())}" for t in others))
-        return "\n\n".join(parts)
-
-    def report_job(item: ImageItem):
-        try:
-            return parse_plan_image(item, image_context(item), use_cache=use_cache), None
-        except LLMError as e:
-            return None, str(e)
-
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        for report, err in pool.map(report_job, bundle.images):
-            if err is not None:
-                bundle.warnings.append(f"image parsing agent failed: {err}")
-            else:
-                bundle.image_reports.append(report)
-
-    # one structuring call per source file (a standalone plan image counts as its own file)
-    files = list(dict.fromkeys([t.file for t in pdf_items] + [r.file for r in bundle.image_reports]))
-
-    def structure_job(file: str):
-        try:
-            return structure_document(
-                [t for t in pdf_items if t.file == file], user_text, file,
-                reports=[r for r in bundle.image_reports if r.file == file], use_cache=use_cache,
-            ), None
-        except LLMError as e:
-            return ([], []), str(e)
-
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        for (zones, warns), err in pool.map(structure_job, files):
-            if err is not None:
-                bundle.warnings.append(f"structuring failed, no zones for this document: {err}")
-                continue
-            bundle.zones.extend(zones)
-            bundle.warnings.extend(warns)
+    # one structuring call for everything: all documents, plans and the user's text
+    try:
+        zones, warns = structure_all(pdf_items, bundle.plans, user_text, use_cache=use_cache)
+        bundle.zones.extend(zones)
+        bundle.warnings.extend(warns)
+    except LLMError as e:
+        bundle.warnings.append(f"structuring failed, no site cards: {e}")
+    lap("structure")
 
     return bundle
