@@ -1,0 +1,96 @@
+
+### default (perm unknown, on AR CA FD PB MG)
+  PB MI Hall B Needs a permanent installation: ask the property owner whether that is allowed. | Heavy tables on a sprung sports floor: floor load must be checked (PB-table-weight-001).
+  AR WI Hall B 
+  BO MI Hall B Needs a permanent installation: ask the property owner whether that is allowed. | Glued stone dust needs a clean, solid floor; this hall has a sprung sports floor (BO-surface-002).
+  MG MI Hall B Needs a permanent installation: ask the property owner whether that is allowed.
+  CA WI Hall B 
+  FD MI Hall B 
+  SH MI Hall B 
+  Hall B fixed: MG@0,0 25x20 PB@26,0 8.7x15.5 | slots: - / - / -
+  Hall A fixed:  | slots: CA / FD / AR
+  unplaced: 
+  SUGG PB+AR+CA MI 9 | Hall B: Pool and billiards, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.
+  SUGG AR+MG+CA MI 9 | Hall B: Minigolf, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.
+  SUGG AR+CA+FD MI 9 | Hall B: Casting sport, Archery on different evenings. Hall A: Flying disc sports. Shared entrance, toilets and café.
+  svg len 0 | sports html ok true | det ok true
+
+### perm yes
+  PB WI Hall B Heavy tables on a sprung sports floor: floor load must be checked (PB-table-weight-001).
+  AR WI Hall B 
+  BO MI Hall B Glued stone dust needs a clean, solid floor; this hall has a sprung sports floor (BO-surface-002).
+  MG WI Hall B 
+  CA WI Hall B 
+  FD MI Hall B 
+  SH MI Hall B 
+  Hall B fixed: MG@0,0 25x20 PB@26,0 8.7x15.5 | slots: - / - / -
+  Hall A fixed:  | slots: CA / FD / AR
+  unplaced: 
+  SUGG PB+AR+MG WI 11 | Hall B: Minigolf + Pool and billiards side by side, fixed installation. Hall A: Archery. Shared entrance, toilets and café.
+  SUGG PB+AR+CA WI 11 | Hall B: Pool and billiards, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.
+  SUGG PB+MG+CA WI 11 | Hall B: Minigolf + Pool and billiards side by side, fixed installation. Hall A: Casting sport. Shared entrance, toilets and café.
+  svg len 0 | sports html ok true | det ok true
+
+### perm no
+  PB NS Hall B Needs a permanent installation, and the site does not allow one. | Heavy tables on a sprung sports floor: floor load must be checked (PB-table-weight-001).
+  AR WI Hall B 
+  BO NS Hall B Needs a permanent installation, and the site does not allow one.
+  MG NS Hall B Needs a permanent installation, and the site does not allow one.
+  CA WI Hall B 
+  FD MI Hall B 
+  SH MI Hall B 
+  Hall B fixed:  | slots: CA / AR / -
+  Hall A fixed:  | slots: FD / - / -
+  unplaced: MG:site does not allow permanent installations; PB:site does not allow permanent installations
+  SUGG AR+CA+FD MI 9 | Hall B: Casting sport, Archery on different evenings. Hall A: Flying disc sports. Shared entrance, toilets and café.
+  SUGG AR+CA+SH MI 7 | Hall B: Casting sport, Shooting sports on different evenings. Hall A: Archery. Shared entrance, toilets and café.
+  SUGG AR+FD+SH MI 5 | Hall B: Flying disc sports, Shooting sports on different evenings. Hall A: Archery. Shared entrance, toilets and café.
+  svg len 0 | sports html ok true | det ok true
+
+### AR competition, Hall B width 19
+  PB MI Hall B Needs a permanent installation: ask the property owner whether that is allowed. | Heavy tables on a sprung sports floor: floor load must be checked (PB-table-weight-001).
+  AR WI Hall A 
+  BO MI Hall B Needs a permanent installation: ask the property owner whether that is allowed. | Glued stone dust needs a clean, solid floor; this hall has a sprung sports floor (BO-surface-002).
+  MG MI Hall B Needs a permanent installation: ask the property owner whether that is allowed.
+  CA WI Hall A 
+  FD MI Hall A 
+  SH MI Hall B 
+  Hall B fixed:  | slots: - / - / -
+  Hall A fixed: MG@0,0 25x20 PB@26,0 8.7x15.5 | slots: - / - / -
+  unplaced: AR:halls are taken by fixed installations or too small; CA:halls are taken by fixed installations or too small; FD:halls are taken by fixed installations or too small
+  SUGG PB+AR+CA MI 9 | Hall B: Pool and billiards, fixed installation. Hall A: Archery, Casting sport on different evenings. Shared entrance, toilets and café.
+  SUGG AR+CA+FD MI 9 | Hall A: Archery, Casting sport, Flying disc sports on different evenings. Shared entrance, toilets and café.
+  SUGG AR+BO+CA MI 7 | Hall B: Pétanque and boule, fixed installation. Hall A: Archery, Casting sport on different evenings. Shared entrance, toilets and café.
+  svg len 0 | sports html ok true | det ok true
+
+### both ceilings 2.7, all on
+  PB MI Hall B Below a recommended value (preferred, not mandatory). | Heavy tables on a sprung sports floor: floor load must be checked (PB-table-weight-001).
+  AR NS Hall B 
+  BO NS Hall B 
+  MG MI Hall B Below a recommended value (preferred, not mandatory).
+  CA MI Hall B Below a recommended value (preferred, not mandatory).
+  FD MI Hall B 
+  SH MI Hall B 
+  Hall B fixed: MG@0,0 25x20 PB@26,0 8.7x15.5 | slots: - / - / -
+  Hall A fixed:  | slots: CA / FD / SH
+  unplaced: BO:no hall with room next to compatible sports; AR:halls are taken by fixed installations or too small
+  SUGG PB+MG+CA MI 5 | Hall B: Minigolf + Pool and billiards side by side, fixed installation. Hall A: Casting sport. Shared entrance, toilets and café.
+  SUGG PB+MG+FD MI 5 | Hall B: Minigolf + Pool and billiards side by side, fixed installation. Hall A: Flying disc sports. Shared entrance, toilets and café.
+  SUGG PB+CA+FD MI 5 | Hall B: Pool and billiards, fixed installation. Hall A: Casting sport, Flying disc sports on different evenings. Shared entrance, toilets and café.
+  svg len 0 | sports html ok true | det ok true
+
+### casting distance at fact-sheet values
+  PB MI Hall B Needs a permanent installation: ask the property owner whether that is allowed. | Heavy tables on a sprung sports floor: floor load must be checked (PB-table-weight-001).
+  AR WI Hall B 
+  BO MI Hall B Needs a permanent installation: ask the property owner whether that is allowed. | Glued stone dust needs a clean, solid floor; this hall has a sprung sports floor (BO-surface-002).
+  MG MI Hall B Needs a permanent installation: ask the property owner whether that is allowed.
+  CA MI Hall B Below a recommended value (preferred, not mandatory).
+  FD MI Hall B 
+  SH MI Hall B 
+  Hall B fixed: MG@0,0 25x20 BO@26,0 15x16 | slots: - / - / -
+  Hall A fixed: PB@0,0 8.7x15.5 | slots: - / - / -
+  unplaced: CA:halls are taken by fixed installations or too small; FD:halls are taken by fixed installations or too small; AR:halls are taken by fixed installations or too small; SH:halls are taken by fixed installations or too small
+  SUGG PB+AR+MG MI 7 | Hall B: Minigolf + Pool and billiards side by side, fixed installation. Hall A: Archery. Shared entrance, toilets and café.
+  SUGG PB+AR+CA MI 7 | Hall B: Pool and billiards, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.
+  SUGG PB+AR+FD MI 7 | Hall B: Pool and billiards, fixed installation. Hall A: Flying disc sports, Archery on different evenings. Shared entrance, toilets and café.
+  svg len 0 | sports html ok true | det ok true

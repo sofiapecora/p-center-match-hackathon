@@ -1,0 +1,64 @@
+{
+ "project": {
+  "type": "existing_arena",
+  "name": "Fyrishov, Uppsala: Hall A and Hall B",
+  "status": "Existing operational arena, not a vacant property. Availability and permission for permanent installations are unknown.",
+  "permanent_installations_allowed": "unknown",
+  "location": {
+   "lat": 59.8586,
+   "lng": 17.6389,
+   "note": "approximate, Uppsala"
+  }
+ },
+ "zones": [
+  {
+   "id": "B",
+   "name": "Hall B",
+   "L": 42,
+   "W": 21,
+   "ceiling": 9.9,
+   "setting": "indoor",
+   "surface": "sprung sports floor",
+   "water": false,
+   "stands": "fixed stand along one long side, 330 seats (max 800 people)",
+   "stand_sides": 1,
+   "obstacles": "none shown on the plan",
+   "provenance": "stated on fact sheet",
+   "kind": "existing_hall",
+   "provenance_per_field": "stated on fact sheet",
+   "confirmed": true
+  },
+  {
+   "id": "A",
+   "name": "Hall A",
+   "L": 44,
+   "W": 22,
+   "ceiling": 9.6,
+   "setting": "indoor",
+   "surface": "sprung sports floor",
+   "water": false,
+   "stands": "fixed stands along both long sides, 2,005 seats (max 3,500 people)",
+   "stand_sides": 2,
+   "obstacles": "none shown on the plan",
+   "provenance": "stated on fact sheet",
+   "kind": "existing_hall",
+   "provenance_per_field": "stated on fact sheet",
+   "confirmed": true
+  }
+ ],
+ "shared_support": [
+  "4 public entrances by Hall A",
+  "many toilets next to the halls, accessible toilet",
+  "lifts incl. for wheelchair users",
+  "café/serving can be arranged in all halls",
+  "about 600 parking spaces",
+  "loading dock by Hall A",
+  "1 Gbit network, PA system"
+ ],
+ "not_read_from_plan": [
+  "exact position of columns or doors inside halls",
+  "power outlet positions (fact sheet refers to the drawing)",
+  "Hall C and D (can combine to 4,000 m2)"
+ ],
+ "source": "Faktablad Hall A och B (fact sheet, 2 pages, floor plan on page 2)"
+}

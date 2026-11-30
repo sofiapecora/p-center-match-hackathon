@@ -1,0 +1,301 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { analyze, buildFallback, defaultOptions, emptyZone, type EngineData, type EngineOptions, type EngineResult, type JudgementCheck, type Project, type SiteCard, type SitePatch, type StageTiming } from "@cpm/shared";
+import { api, type Health } from "./api.ts";
+import { InputRail, type UploadRequest } from "./components/InputRail.tsx";
+import { SiteCardEditor, setZoneField, parseField } from "./components/SiteCardEditor.tsx";
+import { ModelCell } from "./components/ModelCell.tsx";
+import { Ledger, Questions, Reasons, Suggestions, type ChatState, type ExplainState } from "./components/Results.tsx";
+import { Cell, DataContext, Waiting } from "./components/common.tsx";
+
+type Phase = "empty" | "extracting" | "editing" | "results";
+interface Failure { stage: string; message: string; retry(): void }
+const NO_EXPLANATION: ExplainState = { running: false, progress: [], draft: "", done: null, stale: false };
+const NO_CHAT: ChatState = { turns: [], patches: [], busy: false, error: "" };
+const FOOTER = "Screening support based on preliminary federation requirements. Confirm with the federation contacts before any decision.";
+
+/** The model first shows every sport that appears in the three leading suggestions. */
+const shownSports = (r: EngineResult) => {
+  const set = new Set(r.candidates.slice(0, 3).flatMap((c) => c.sports));
+  return set.size ? r.sportOrder.filter((c) => set.has(c)) : r.sportOrder;
+};
+
+export function App() {
+  const [data, setData] = useState<EngineData | null>(null);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [bootError, setBootError] = useState("");
+  const [phase, setPhase] = useState<Phase>("empty");
+  const [demo, setDemo] = useState(false);
+  const [draft, setDraft] = useState<SiteCard | null>(null);
+  const [confirmed, setConfirmed] = useState<SiteCard | null>(null);
+  const [site, setSite] = useState<SiteCard | null>(null);
+  const [options, setOptions] = useState<EngineOptions | null>(null);
+  const [judgements, setJudgements] = useState<JudgementCheck[] | undefined>();
+  const [judgeNote, setJudgeNote] = useState("");
+  const [progress, setProgress] = useState<{ message: string; at: number }[]>([]);
+  const [explain, setExplain] = useState<ExplainState>(NO_EXPLANATION);
+  const [chat, setChat] = useState<ChatState>(NO_CHAT);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [runLog, setRunLog] = useState<(StageTiming | { stage: string; model: string; ms: number })[]>([]);
+  const [slot, setSlot] = useState(0);
+  const [view, setView] = useState<"3d" | "plan">("3d");
+  const [focus, setFocus] = useState("");
+  const [selected, setSelected] = useState(0);
+  const [record, setRecord] = useState<string | null>(null);
+  const run = useRef(0);
+
+  const boot = useCallback(() => {
+    setBootError("");
+    Promise.all([api.data(), api.health()]).then(([d, h]) => { setData(d); setHealth(h); if (h.demo) setDemo(true); }).catch((e: Error) => setBootError(e.message));
+  }, []);
+  useEffect(boot, [boot]);
+
+  const result = useMemo(() => (data && site && options ? analyze(site, data, options, judgements) : null), [data, site, options, judgements]);
+  const canRead = !!health?.hasKey || demo;
+
+  const reset = () => { run.current++; setPhase("empty"); setDraft(null); setSite(null); setConfirmed(null); setOptions(null); setJudgements(undefined); setExplain(NO_EXPLANATION); setChat(NO_CHAT); setFailure(null); setProgress([]); setDemo(!!health?.demo); setSlot(0); setSelected(0); setJudgeNote(""); };
+  const edit = (card: SiteCard) => { run.current++; setDraft(card); setPhase("editing"); setFailure(null); };
+
+  const loadSample = async () => {
+    try { setDemo(!!health?.demo); edit(await api.sample()); }
+    catch (e) { setFailure({ stage: "load sample", message: (e as Error).message, retry: loadSample }); }
+  };
+
+  const read = async (request: UploadRequest | null, useDemo: boolean) => {
+    const id = ++run.current, started = Date.now();
+    setPhase("extracting"); setProgress([]); setFailure(null); setDemo(useDemo);
+    const form = new FormData();
+    if (useDemo) form.set("demo", "1");
+    if (request && !useDemo) {
+      for (const f of request.files) form.append("files", f);
+      form.set("text", request.text); form.set("permanent", request.permanent); form.set("projectType", request.projectType);
+      if (request.location) { form.set("lat", String(request.location.lat)); form.set("lng", String(request.location.lng)); }
+    }
+    try {
+      const out = await api.extract(form, (message) => id === run.current && setProgress((p) => [...p, { message, at: Date.now() - started }]));
+      if (id !== run.current) return;
+      setRunLog((log) => [...log, ...out.timings, { stage: "extract total", model: out.source, ms: out.totalMs }]);
+      setDraft(out.siteCard); setPhase("editing");
+    } catch (e) {
+      if (id !== run.current) return;
+      setPhase("empty");
+      setFailure({ stage: "extract", message: (e as Error).message, retry: () => read(request, useDemo) });
+    }
+  };
+
+  const writeSuggestions = useCallback(async (card: SiteCard, opts: EngineOptions, checks: JudgementCheck[] | undefined, useDemo: boolean) => {
+    if (!data) return;
+    const id = run.current;
+    const local = (reason: string) => setExplain({ ...NO_EXPLANATION, done: { result: buildFallback(data, analyze(card, data, opts, checks)), source: "fallback", reason, timings: [], totalMs: 0 } });
+    setSelected(0); setChat(NO_CHAT);
+    if (!useDemo && !health?.hasKey) { local("No API key on the server, so this text was assembled from the records by code."); return; }
+    setExplain({ ...NO_EXPLANATION, running: true });
+    try {
+      const out = await api.explain({ siteCard: card, options: opts, judgements: checks, demo: useDemo }, {
+        progress: (m) => id === run.current && setExplain((s) => ({ ...s, progress: [...s.progress, m], draft: "" })),
+        delta: (t) => id === run.current && setExplain((s) => ({ ...s, draft: s.draft + t })),
+      });
+      if (id !== run.current) return;
+      setRunLog((log) => [...log, ...out.timings, { stage: "explain total", model: out.source, ms: out.totalMs }]);
+      setExplain({ ...NO_EXPLANATION, done: out });
+    } catch (e) {
+      if (id !== run.current) return;
+      local(`${(e as Error).message} Showing text assembled from the records instead.`);
+      setFailure({ stage: "explain", message: (e as Error).message, retry: () => { setFailure(null); writeSuggestions(card, opts, checks, useDemo); } });
+    }
+  }, [data, health]);
+
+  const analyse = async (card: SiteCard, keep?: Partial<EngineOptions>) => {
+    if (!data) return;
+    const id = ++run.current;
+    const base = { ...defaultOptions(data, card.project.permanent_installations_allowed), ...keep };
+    const opts = { ...base, enabledSports: shownSports(analyze(card, data, base)) };
+    const copy = structuredClone(card);
+    setConfirmed(copy); setSite(copy); setOptions(opts); setJudgements(undefined); setJudgeNote(""); setPhase("results"); setSlot(0); setFailure(null);
+    setExplain({ ...NO_EXPLANATION, running: true, progress: ["Checking text requirements."] });
+    setFocus(analyze(copy, data, opts).candidates[0]?.sports[0] ?? data.config.sport_order[0]!);
+    let checks: JudgementCheck[] | undefined;
+    if (!demo && health?.hasKey) {
+      try {
+        const out = await api.analyze({ siteCard: copy, options: opts, judge: true });
+        if (id !== run.current) return;
+        checks = out.engine.judgements;
+        setRunLog((log) => [...log, ...out.timings]);
+        if (checks) {
+          setJudgements(checks);
+          setOptions({ ...opts, enabledSports: shownSports(out.engine) });
+        }
+        if (out.judgement === "failed") setJudgeNote(`Text requirements were not checked: ${out.message}`);
+      } catch (e) { setJudgeNote(`Text requirements were not checked: ${(e as Error).message}`); }
+    } else setJudgeNote("Text requirements are not judged without a live model. Only the numeric gates are applied; read the verify lists.");
+    if (id === run.current) await writeSuggestions(copy, opts, checks, demo);
+  };
+
+  const changed = () => setExplain((s) => (s.done ? { ...s, stale: true } : s));
+  const dirty = !!site && !!confirmed && JSON.stringify(site.zones) !== JSON.stringify(confirmed.zones);
+
+  const slide = (zoneId: string, field: "ceiling" | "W" | "L", value: number) => {
+    setSite((s) => s && { ...s, zones: s.zones.map((z) => (z.id === zoneId ? { ...z, [field]: value } : z)) });
+    changed();
+  };
+  const changeOptions = (patch: Partial<EngineOptions>) => {
+    if (!data || !site || !options) return;
+    const next = { ...options, ...patch };
+    // A different permission or format changes what can be suggested, so the shown sports follow it.
+    if (patch.permanentAllowed || patch.format) { next.enabledSports = shownSports(analyze(site, data, next, judgements)); changed(); }
+    setOptions(next);
+  };
+  const focusSport = (code: string) => {
+    setFocus(code);
+    requestAnimationFrame(() => document.getElementById("reasons")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
+  };
+
+  const ask = async (question: string) => {
+    if (!site || !options) return;
+    const turns = [...chat.turns, { role: "user" as const, content: question }];
+    setChat((c) => ({ ...c, turns, busy: true, error: "" }));
+    const id = run.current;
+    try {
+      const history = turns.slice(-19);
+      while (history[0]?.role !== "user") history.shift();
+      const out = await api.ask({ siteCard: site, options, judgements, demo, messages: history.map(({ role, content }) => ({ role, content })) });
+      if (id !== run.current) return;
+      setRunLog((log) => [...log, ...out.timings]);
+      setChat((c) => ({ ...c, busy: false, turns: [...turns, { role: "assistant", content: out.text, checked: out.checked }], patches: out.patches }));
+    } catch (e) {
+      if (id === run.current) setChat((c) => ({ ...c, busy: false, turns: chat.turns, error: (e as Error).message }));
+    }
+  };
+  const applyPatch = (patch: SitePatch) => {
+    if (!site || !options) return;
+    let card: SiteCard;
+    if (patch.field === "permanent_installations_allowed") {
+      const value = patch.value === "yes" || patch.value === "no" ? patch.value : "unknown";
+      card = { ...site, project: { ...site.project, permanent_installations_allowed: value } };
+      analyse(card, { format: options.format });
+      return;
+    }
+    const field = patch.field as Parameters<typeof parseField>[0];
+    card = setZoneField(site, patch.zoneId!, field, patch.value, { source: patch.source, confidence: "high", confirmed: true });
+    analyse(card, { format: options.format, permanentAllowed: options.permanentAllowed });
+  };
+
+  useEffect(() => {
+    if (!record) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setRecord(null);
+    const before = document.activeElement as HTMLElement | null;
+    document.getElementById("drawer-close")?.focus();
+    window.addEventListener("keydown", close);
+    return () => { window.removeEventListener("keydown", close); before?.focus(); };
+  }, [record]);
+
+  if (!data) return (
+    <main className="sheet"><div className="cell cell-body">
+      {bootError ? <div className="error-box" role="alert"><p>Could not load the data. {bootError}</p><button type="button" onClick={boot}>Retry</button></div> : <p className="mono">Loading requirement data…</p>}
+    </div></main>
+  );
+
+  const shownRecord = record ? data.records.find((r) => r.id === record) : undefined;
+  const project: Project | undefined = (site ?? draft)?.project;
+  return (
+    <DataContext.Provider value={{ data, openRecord: setRecord }}>
+      <a className="skip" href="#content">Skip to content</a>
+      <div className="sheet">
+        <header className="title-block">
+          <div className="wide"><span className="k">Center P Match</span><h1>Site screening</h1></div>
+          <div className="wide"><span className="k">Project · site</span><span className="v">{project?.name ?? "no site loaded"}{project?.municipality ? ` · ${project.municipality}` : ""}</span></div>
+          <div><span className="k">Sheet</span><span className="v">1/1</span></div>
+          <div><span className="k">Date</span><span className="v">{new Date().toISOString().slice(0, 10)}</span></div>
+          <div><span className="k">Data</span><span className="v">{data.version}</span></div>
+          {demo ? <div className="demo" data-testid="demo-tag"><span className="k">Mode</span><span className="v">DEMO DATA</span></div> : <div><span className="k">Status</span><span className="v">PRELIMINARY</span></div>}
+        </header>
+        <main className="grid" id="content">
+          {failure && (
+            <div className="cell c-wide cell-body"><div className="error-box" role="alert">
+              <p><strong>The {failure.stage} step failed.</strong> {failure.message}</p>
+              <div className="row">
+                <button type="button" onClick={failure.retry}>Retry</button>
+                <button type="button" onClick={() => { setFailure(null); if (failure.stage === "explain" && confirmed && options && /fyrishov/i.test(confirmed.project.name ?? "")) { setDemo(true); writeSuggestions(confirmed, options, undefined, true); setJudgements(undefined); } else read(null, true); }}>Use demo data</button>
+              </div>
+            </div></div>
+          )}
+
+          {phase === "editing" && draft ? (
+            <Cell n="01" title="Site card: check and confirm" className="c-wide" aside={<span>values are used only when confirmed</span>}>
+              <SiteCardEditor card={draft} onChange={setDraft} onAnalyse={() => analyse(draft)} onCancel={reset} busy={false} />
+            </Cell>
+          ) : phase === "results" && result && site && options ? (
+            <>
+              <Cell n="01" title="Input" className="c-input">
+                <div className="cell-body stack">
+                  <div className="table-wrap"><table>
+                    <thead><tr><th>Space</th><th>L × W m</th><th>Ceiling m</th></tr></thead>
+                    <tbody>{result.zones.map((z) => <tr key={z.id}><td>{z.name}<div className="small dim">{z.surface || "surface unknown"}</div></td><td className="num">{z.L ?? "?"} × {z.W ?? "?"}</td><td className="num">{z.ceiling ?? "unknown"}</td></tr>)}</tbody>
+                  </table></div>
+                  {dirty && <p className="tag">what-if values shown</p>}
+                  {judgeNote && <p className="small" role="status">{judgeNote}</p>}
+                  <button type="button" onClick={() => edit(structuredClone(confirmed!))}>Edit site card</button>
+                  <button type="button" onClick={reset}>New site</button>
+                  <details>
+                    <summary className="mono">RUN LOG ({runLog.length})</summary>
+                    <div className="table-wrap"><table><thead><tr><th>Stage</th><th>Model or source</th><th>Seconds</th><th>Tokens in/out/cached</th></tr></thead>
+                      <tbody>{runLog.map((t, i) => <tr key={i}><td>{t.stage}</td><td>{t.model}</td><td className="num">{(t.ms / 1000).toFixed(1)}</td><td className="num">{"inputTokens" in t && t.inputTokens != null ? `${t.inputTokens}/${t.outputTokens}/${t.cacheReadTokens}` : ""}</td></tr>)}</tbody></table></div>
+                  </details>
+                </div>
+              </Cell>
+              <ModelCell result={result} site={site} options={options} slot={slot} view={view} dirty={dirty}
+                onSlot={setSlot} onView={setView} onOptions={changeOptions} onSlide={slide} onFocusSport={focusSport}
+                onReset={() => { setSite(structuredClone(confirmed!)); setExplain((s) => ({ ...s, stale: false })); }} />
+              <Ledger result={result} focus={focus} onFocus={focusSport} onToggle={(c, on) => changeOptions({ enabledSports: on ? [...options.enabledSports, c] : options.enabledSports.filter((x) => x !== c) })} />
+              <Suggestions result={result} explain={explain} selected={selected} onSelect={setSelected}
+                onShow={(sports) => { changeOptions({ enabledSports: sports }); setSlot(0); setFocus(sports[0]!); }}
+                onRewrite={() => { run.current++; writeSuggestions(site, options, judgements, demo); }} />
+              <Questions explanation={explain.done?.result ?? null} site={site} chat={chat} canAsk={!!health?.hasKey && !demo}
+                askNote={demo ? "Follow-up questions are off in demo mode. Use the controls in 02 to see the checks run again." : "Follow-up questions need an API key on the server. The controls in 02 still re-run the checks."}
+                onAsk={ask} onPatch={applyPatch} onDismiss={(p) => setChat((c) => ({ ...c, patches: c.patches.filter((x) => x !== p) }))} />
+              <Reasons result={result} focus={focus} />
+            </>
+          ) : (
+            <>
+              <Cell n="01" title="Input" className="c-input">
+                {phase === "extracting" ? (
+                  <div className="cell-body">
+                    <ol className="progress" aria-live="polite">{progress.map((p, i) => <li key={i}><span>{(p.at / 1000).toFixed(1)} s</span><span>{p.message}</span></li>)}</ol>
+                    <p className="mono small">reading…</p>
+                    <button type="button" onClick={reset}>Cancel</button>
+                  </div>
+                ) : (
+                  <InputRail busy={false} canRead={canRead} onSample={loadSample} onDemo={() => read(null, true)} onRead={(r) => read(r, demo && !health?.hasKey)}
+                    onManual={(type) => { setDemo(!!health?.demo); edit({ project: { type, permanent_installations_allowed: "unknown" }, zones: [{ ...emptyZone(1), ...(type === "outdoor" ? { name: "Outdoor area", kind: "outdoor_area" as const, setting: "outdoor" as const } : {}) }], shared_support: [], missing: [], conflicts: [], notes: [] }); }} />
+                )}
+              </Cell>
+              <Cell n="02" title="Model" className="c-model slab"><p className="waiting" style={{ color: "var(--slab-ink)", minHeight: "60vh" }}>waiting for site</p></Cell>
+              <Cell n="03" title="Ledger" className="c-ledger"><Waiting /></Cell>
+              <Cell n="04" title="Suggestions" className="c-sugg"><Waiting /></Cell>
+              <Cell n="05" title="Find out next / ask" className="c-ask"><Waiting /></Cell>
+              <Cell n="06" title="Reasons" className="c-reasons"><Waiting /></Cell>
+            </>
+          )}
+        </main>
+        <footer className="footer">
+          <p>{FOOTER}</p>
+          <p>All requirement values are preliminary unless a record says federation_verified. The sharing table and some footprints are team estimates. Shooting ceiling, lighting and ventilation numbers and the indoor Ultimate ceiling are missing from the data. Floor fitting covers rectangular indoor halls only: no columns, doors, irregular rooms or outdoor layouts. Floor-plan reading depends on printed dimensions, and every value must be confirmed by a person.</p>
+        </footer>
+      </div>
+      {shownRecord && (
+        <>
+          <div className="scrim" onClick={() => setRecord(null)} />
+          <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <h3 id="drawer-title" className="mono">{shownRecord.id}</h3>
+              <button type="button" id="drawer-close" onClick={() => setRecord(null)}>Close</button>
+            </div>
+            <p><strong>{shownRecord.label}</strong> · {data.sports[shownRecord.sport]?.name} · {shownRecord.discipline}</p>
+            <p><span className="tag">{shownRecord.importance}</span> <span className="tag">evidence: {shownRecord.evidence}</span></p>
+            {shownRecord.source_url && <p><a href={shownRecord.source_url} target="_blank" rel="noreferrer">Open the source page</a></p>}
+            <pre>{JSON.stringify(shownRecord, null, 2)}</pre>
+          </aside>
+        </>
+      )}
+    </DataContext.Provider>
+  );
+}

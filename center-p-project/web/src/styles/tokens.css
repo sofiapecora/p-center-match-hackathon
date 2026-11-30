@@ -1,0 +1,27 @@
+:root {
+  --paper: #D9DCC3;
+  --paper-2: #C9CDAE;
+  --paper-3: #E7E9D6;
+  --ink: #10211F;
+  --ink-2: #3D4B47;
+  --slab: #0E2220;
+  --slab-ink: #D9DCC3;
+  --go: #C6F000;
+  --maybe: #E3A400;
+  --no: #B3341B;
+  --no-ink: #E7E9D6;
+  --hi: #0B5C5A;
+  --rule: 1px solid var(--ink);
+  --rule-2: 2px solid var(--ink);
+  /* sport data colours: plan and 3D only, never verdicts */
+  --PB: #3E5C99;
+  --AR: #C2562B;
+  --BO: #8A6D1F;
+  --MG: #3F7D3A;
+  --CA: #0E7C86;
+  --FD: #7B4B94;
+  --SH: #A3243B;
+  --display: "Big Shoulders Display", sans-serif;
+  --mono: "IBM Plex Mono", monospace;
+  --body: "IBM Plex Sans Condensed", sans-serif;
+}
