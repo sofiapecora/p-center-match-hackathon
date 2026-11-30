@@ -1,0 +1,658 @@
+/*
+  Center P Match: "drawing set" styles (after Vignelli / Swiss).
+
+  Scope: `cpm-` classes in st.html blocks (ui/blocks.py), plus keyed Streamlit
+  containers via their st-key class (st-key- plus the widget key).
+  Never write a less-than sign in this file: st.html's sanitizer drops the
+  whole style element if its text contains one followed by a letter. Inside keyed widgets only ARIA
+  roles/states are targeted, never Streamlit's generated class names.
+  Colours mirror .streamlit/config.toml.
+
+  Rules of the system: 8px grid, no radius, no shadow, 1px rules instead of
+  boxes, hierarchy by size. One typeface throughout; figures use tabular
+  numerals so columns of numbers still align. Mint appears only as the accent bar / "fits" mark.
+*/
+
+:root {
+  --cpm-ink: #040F0F;
+  --cpm-pine: #14453D;
+  --cpm-teal: #3D7068;
+  --cpm-mint: #43C59E;
+  --cpm-paper: #F7F4F3;
+  --cpm-hair: #C9D3D0;
+  --cpm-sans: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* st.html indents every list; these lists bring their own layout. */
+.cpm-facts,
+.cpm-keyfigs,
+.cpm-dash,
+.cpm-ruled,
+.cpm-checks { padding-left: 0 !important; }
+
+/* ---------- Type ---------- */
+
+.cpm-page-head h1,
+.cpm-site-title,
+.cpm-detail-head h2,
+.cpm-q-intro h2 {
+  font-family: var(--cpm-sans);
+  color: var(--cpm-ink);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 0;
+  padding: 0;
+  text-wrap: balance;
+}
+
+.cpm-page-head h1 { font-size: clamp(44px, 5vw, 72px); line-height: 0.98; }
+.cpm-site-title { font-size: clamp(36px, 4.2vw, 60px); line-height: 1; }
+.cpm-detail-head h2 { font-size: clamp(32px, 3.2vw, 44px); line-height: 1.05; }
+.cpm-q-intro h2 { font-size: 28px; line-height: 1.1; }
+
+.cpm-lead {
+  font-size: 19px;
+  line-height: 1.5;
+  color: var(--cpm-ink);
+  max-width: 62ch;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+
+.cpm-meta {
+  font-size: 12px;
+  color: var(--cpm-teal);
+  margin: 8px 0 0;
+}
+
+.cpm-note {
+  font-size: 14px;
+  color: var(--cpm-teal);
+  margin: 16px 0 0;
+}
+
+/* ---------- Title block: ruled facts row ---------- */
+
+.cpm-facts,
+.cpm-keyfigs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  border-top: 1px solid var(--cpm-ink);
+  margin: 0;
+}
+
+.cpm-facts > div,
+.cpm-keyfigs > div {
+  padding: 8px 16px 8px 0;
+}
+
+.cpm-facts > div + div,
+.cpm-keyfigs > div + div {
+  border-left: 1px solid var(--cpm-hair);
+  padding-left: 16px;
+}
+
+.cpm-facts dt,
+.cpm-keyfigs dt {
+  font-size: 12px;
+  color: var(--cpm-teal);
+  margin: 0;
+}
+
+.cpm-facts dd {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--cpm-ink);
+  margin: 4px 0 0;
+}
+
+.cpm-keyfigs dd {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--cpm-ink);
+  margin: 8px 0 0;
+}
+
+.cpm-keyfigs p {
+  font-size: 13px;
+  color: var(--cpm-teal);
+  margin: 4px 0 0;
+}
+
+/* ---------- Top bar ---------- */
+
+.st-key-view [role="tablist"] {
+  gap: 0;
+  border-bottom: 1px solid var(--cpm-ink);
+}
+
+.st-key-view [role="tab"] {
+  height: auto;
+  padding: 16px 40px 16px 0;
+  margin: 0;
+  outline: none;
+}
+
+.st-key-view [role="tab"] p {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--cpm-teal);
+  transition: color 120ms ease-out;
+}
+
+.st-key-view [role="tab"]:hover p,
+.st-key-view [role="tab"][aria-selected="true"] p {
+  color: var(--cpm-ink);
+}
+
+.st-key-view [role="tab"][aria-selected="true"] p { font-weight: 700; }
+
+/* Keyboard focus rings the label, not the tab's right padding. */
+.st-key-view [role="tab"]:focus-visible { box-shadow: none; }
+
+.st-key-view [role="tab"]:focus-visible p {
+  color: var(--cpm-ink);
+  outline: 2px solid var(--cpm-pine);
+  outline-offset: 4px;
+}
+
+.st-key-view [role="tab"] .react-aria-SelectionIndicator {
+  background-color: var(--cpm-mint);
+  height: 4px;
+}
+
+/* Streamlit's own hairline under the tabs; the ink rule above replaces it. */
+.st-key-view [role="tablist"]::after { display: none; }
+
+/* ---------- Overview: three sheets side by side ---------- */
+
+[class*="st-key-sheet_"]:not(.st-key-sheet_1) {
+  border-left: 1px solid var(--cpm-hair);
+  padding-left: 24px;
+}
+
+.cpm-card-head { margin-bottom: 8px; }
+
+.cpm-qno {
+  font-size: 13px;
+  color: var(--cpm-teal);
+}
+
+.cpm-card-head h3 {
+  font-family: var(--cpm-sans);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--cpm-ink);
+  margin: 0;
+  padding: 0;
+}
+
+.cpm-figs {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin: 0;
+}
+
+.cpm-figs th,
+.cpm-figs td {
+  border: 0;
+  border-top: 1px solid var(--cpm-hair);
+  padding: 6px 0;
+  background: none;
+}
+
+.cpm-figs tr:first-child th,
+.cpm-figs tr:first-child td { border-top: 1px solid var(--cpm-ink); }
+
+.cpm-figs th { text-align: left; font-weight: 400; color: var(--cpm-teal); }
+.cpm-figs td { text-align: right; font-variant-numeric: tabular-nums; color: var(--cpm-ink); }
+
+.cpm-dash {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.cpm-dash li {
+  position: relative;
+  padding: 0 0 0 24px;
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.cpm-dash li::before {
+  content: "—";
+  position: absolute;
+  left: 0;
+  color: var(--cpm-teal);
+}
+
+/* ---------- Ruled lists ---------- */
+
+.cpm-ruled {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cpm-ruled li {
+  border-top: 1px solid var(--cpm-hair);
+  padding: 8px 0;
+  margin: 0;
+  font-size: 15px;
+}
+
+/* Two columns while each is at least 140px wide, else one: the list follows
+   its own width, not the viewport (a narrow side column at tablet width). */
+.cpm-ruled.cpm-cols-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(140px, calc(50% - 12px)), 1fr));
+  column-gap: 24px;
+}
+
+/* ---------- Sections ---------- */
+
+.cpm-section { margin: 0; }
+
+.cpm-section h3 {
+  font-family: var(--cpm-sans);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--cpm-ink);
+  border-top: 1px solid var(--cpm-ink);
+  padding: 12px 0 16px;
+  margin: 0;
+}
+
+/* ---------- Match sheet ---------- */
+
+.cpm-detail-head { padding-top: 8px; }
+
+.cpm-detail-head .cpm-lead { margin-top: 16px; }
+
+[class*="st-key-plan_frame_"] {
+  border: 1px solid var(--cpm-ink);
+  background: var(--cpm-paper);
+}
+
+
+.cpm-reasoning p {
+  font-size: 16px;
+  line-height: 1.6;
+  max-width: 68ch;
+  margin: 0 0 16px;
+  text-wrap: pretty;
+}
+
+.cpm-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cpm-checks li {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  column-gap: 8px;
+  border-top: 1px solid var(--cpm-hair);
+  padding: 10px 0;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.cpm-checks li:first-child { border-top: 0; padding-top: 0; }
+
+.cpm-checks li > b { font-weight: 600; color: var(--cpm-ink); }
+.cpm-checks li > span:last-child { grid-column: 2; color: var(--cpm-teal); }
+
+.cpm-mark {
+  grid-row: span 2;
+  font-size: 12px;
+  line-height: 21px;
+  color: var(--cpm-ink);
+  white-space: nowrap;
+}
+
+.cpm-mark::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  vertical-align: 0;
+  box-sizing: border-box;
+}
+
+.cpm-fits .cpm-mark::before { background: var(--cpm-mint); }
+.cpm-open .cpm-mark::before { border: 1.5px solid var(--cpm-pine); }
+
+/* ---------- Questions ---------- */
+
+.st-key-questions {
+  border-top: 2px solid var(--cpm-ink);
+  padding-top: 24px;
+  margin-top: 40px;
+}
+
+.cpm-q-intro p { font-size: 14px; color: var(--cpm-teal); margin: 8px 0 0; max-width: 32ch; }
+
+.cpm-q-intro .cpm-count {
+  font-size: 14px;
+  color: var(--cpm-teal);
+  margin-top: 16px;
+}
+
+.cpm-q-intro .cpm-count b { font-size: 32px; font-weight: 500; color: var(--cpm-ink); }
+
+.cpm-question p {
+  font-size: 19px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--cpm-ink);
+  margin: 4px 0 0;
+  max-width: 60ch;
+  text-wrap: pretty;
+}
+
+.cpm-question .cpm-why {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--cpm-teal);
+  margin-top: 4px;
+}
+
+.cpm-answer {
+  font-size: 15px;
+  color: var(--cpm-ink);
+  border-left: 1px solid var(--cpm-ink);
+  padding: 0 0 0 16px;
+  margin: 0;
+}
+
+[class*="st-key-qrow_"] {
+  border-top: 1px solid var(--cpm-hair);
+  padding-top: 16px;
+}
+
+/* ---------- Tables and quotes ---------- */
+
+/* "What we read from your request": a ruled row closing the title block,
+   not a box. Pulled up by the block gap so the facts' dividers meet its rule. */
+.st-key-read_back { margin-top: -16px; }
+
+.st-key-read_back details {
+  border: 0;
+  border-top: 1px solid var(--cpm-ink);
+  border-bottom: 1px solid var(--cpm-hair);
+  border-radius: 0;
+  background: transparent;
+}
+
+.st-key-read_back summary,
+.st-key-read_back summary:hover,
+.st-key-read_back details[open] summary {
+  background: transparent;
+  border-radius: 0;
+  padding: 12px 0;
+}
+
+.st-key-read_back summary p {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--cpm-ink);
+}
+
+.st-key-read_back details > div { border-top: 0; padding: 8px 0 32px; }
+
+.cpm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin: 0;
+}
+
+.cpm-table th,
+.cpm-table td {
+  border: 0;
+  border-top: 1px solid var(--cpm-hair);
+  padding: 8px 16px 8px 0;
+  text-align: left;
+  vertical-align: top;
+  background: none;
+}
+
+.cpm-table thead th {
+  border-top: 0;
+  border-bottom: 1px solid var(--cpm-ink);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--cpm-teal);
+}
+
+.cpm-table tbody th { font-weight: 600; color: var(--cpm-ink); }
+.cpm-table .cpm-src { font-size: 13px; color: var(--cpm-teal); }
+
+.cpm-quote { margin: 24px 0 0; }
+.cpm-quote figcaption { font-size: 12px; color: var(--cpm-teal); margin-bottom: 8px; }
+
+.cpm-quote blockquote {
+  margin: 0;
+  padding: 0 0 0 16px;
+  border-left: 1px solid var(--cpm-ink);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--cpm-ink);
+}
+
+.cpm-quote blockquote p { margin: 0 0 8px; max-width: 75ch; }
+
+/* ---------- Footer ---------- */
+
+.cpm-foot {
+  border-top: 1px solid var(--cpm-ink);
+  padding-top: 8px;
+  margin-top: 48px;
+  font-size: 12px;
+  color: var(--cpm-teal);
+}
+
+/* ---------- Narrow screens: columns stack ---------- */
+
+/* Tablets: the six request facts would leave one orphan cell, so they
+   take two rows of three. Rows after the first are ruled like the cells. */
+@media (max-width: 1000px) {
+  .cpm-facts { grid-template-columns: repeat(3, 1fr); }
+  .cpm-facts > div:nth-child(3n+1) { border-left: 0; padding-left: 0; }
+  .cpm-facts > div:nth-child(n+4) { border-top: 1px solid var(--cpm-hair); }
+}
+
+@media (max-width: 640px) {
+  [class*="st-key-sheet_"]:not(.st-key-sheet_1) {
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--cpm-hair);
+    padding-top: 24px;
+  }
+  .cpm-ruled.cpm-cols-2 { grid-template-columns: 1fr; }
+
+  /* Facts and key figures: two to a row, dividers only between neighbours. */
+  .cpm-facts,
+  .cpm-keyfigs { grid-template-columns: 1fr 1fr; }
+
+  .cpm-facts > div:nth-child(2n),
+  .cpm-keyfigs > div:nth-child(2n) {
+    border-left: 1px solid var(--cpm-hair);
+    padding-left: 16px;
+  }
+
+  .cpm-facts > div:nth-child(2n+1),
+  .cpm-keyfigs > div:nth-child(2n+1) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .cpm-facts > div:nth-child(n+3),
+  .cpm-keyfigs > div:nth-child(n+3) { border-top: 1px solid var(--cpm-hair); }
+
+  .cpm-keyfigs dd { font-size: 28px; }
+
+  /* Top bar: an index of two columns instead of a row that scrolls out of
+     sight. Every tab stays visible; the mint bar still marks the open one. */
+  .st-key-view [role="tablist"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: visible;
+  }
+
+  .st-key-view [role="tab"] {
+    padding: 12px 16px 12px 0;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .st-key-view [role="tab"]:nth-child(n+3) { border-top: 1px solid var(--cpm-hair); }
+  .st-key-view [role="tab"] p { font-size: 16px; white-space: normal; }
+  .st-key-view button[aria-label^="Scroll tabs"] { display: none; }
+
+  /* What we read: three columns get too thin, so each row becomes topic and
+     source on one line, the reading below. The column heads no longer fit
+     that layout; they stay in the markup for screen readers. */
+  .cpm-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cpm-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 16px;
+    border-top: 1px solid var(--cpm-hair);
+    padding: 8px 0;
+  }
+
+  .cpm-table tbody tr:first-child { border-top: 1px solid var(--cpm-ink); }
+
+  .cpm-table th,
+  .cpm-table td { border: 0; padding: 0; }
+
+  .cpm-table td:not(.cpm-src) { grid-column: 1 / -1; grid-row: 2; margin-top: 4px; }
+  .cpm-table .cpm-src { grid-column: 2; grid-row: 1; text-align: right; }
+}
+
+/* ---------- States ---------- */
+
+/* Text buttons: Plan and details, Open the example, Fill in an example,
+   Skip for now, Change, Back to skipped questions. Hover underlines the
+   label; nothing moves. All are targeted by their explicit widget keys. */
+[class*="st-key-open_"] button,
+[class*="st-key-change_"] button,
+[class*="st-key-skip_"] button,
+.st-key-unskip button,
+.st-key-fill_example button {
+  color: var(--cpm-ink);
+}
+
+[class*="st-key-open_"] button p,
+[class*="st-key-change_"] button p,
+[class*="st-key-skip_"] button p,
+.st-key-unskip button p,
+.st-key-fill_example button p {
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 120ms ease-out;
+}
+
+[class*="st-key-open_"] button:hover,
+[class*="st-key-change_"] button:hover,
+[class*="st-key-skip_"] button:hover,
+.st-key-unskip button:hover,
+.st-key-fill_example button:hover {
+  color: var(--cpm-pine);
+}
+
+[class*="st-key-open_"] button:hover p,
+[class*="st-key-change_"] button:hover p,
+[class*="st-key-skip_"] button:hover p,
+.st-key-unskip button:hover p,
+.st-key-fill_example button:hover p {
+  text-decoration-color: currentColor;
+}
+
+/* Keyboard focus on every button: a square pine ring, no glow. */
+[class*="st-key-open_"] button:focus-visible,
+[class*="st-key-change_"] button:focus-visible,
+[class*="st-key-skip_"] button:focus-visible,
+.st-key-unskip button:focus-visible,
+.st-key-fill_example button:focus-visible,
+[class*="st-key-answer_"] button:focus-visible,
+.st-key-find button:focus-visible,
+.st-key-new_request button:focus-visible,
+.st-key-describe button:focus-visible {
+  outline: 2px solid var(--cpm-pine);
+  outline-offset: 4px;
+  box-shadow: none;
+}
+
+.st-key-read_back summary:hover p {
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+}
+
+.st-key-read_back summary:focus-visible {
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* The label's wrappers clip overflow; let the ring show. */
+.st-key-read_back summary:focus-visible span,
+.st-key-read_back summary:focus-visible div { overflow: visible; }
+
+.st-key-read_back summary:focus-visible p {
+  outline: 2px solid var(--cpm-pine);
+  outline-offset: 4px;
+}
+
+/* ---------- Request page ---------- */
+
+/* Button states for this page live in the States section above. */
+
+/* Empty request: the native warning (role alert, so it is still announced)
+   set as a line of ink text led by the open mark from the checks list,
+   instead of a yellow box. */
+.st-key-find_notice [role="alert"] {
+  background: none;
+  color: var(--cpm-ink);
+  padding: 0;
+}
+
+/* Hanging indent (mark 9px + gap 8px): wrapped lines align with the text. */
+.st-key-find_notice [role="alert"] p {
+  color: var(--cpm-ink);
+  font-size: 15px;
+  font-weight: 500;
+  padding-left: 17px;
+  text-indent: -17px;
+}
+
+.st-key-find_notice [role="alert"] p::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border: 1.5px solid var(--cpm-pine);
+  box-sizing: border-box;
+}

@@ -1,0 +1,38 @@
+# "Drawing set" theme (after Vignelli / Swiss): one grotesk, square corners,
+# hairline borders, white fields on paper. Locked light, like the plans.
+# Display-only blocks are styled in ui/theme.css with the same tokens.
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+# Palette: https://coolors.co/43c59e-f7f4f3-3d7068-14453d-040f0f
+#   mint  #43C59E  the one accent: active sheet bar, "fits" mark, first sport in plans
+#   paper #F7F4F3  ground
+#   teal  #3D7068  secondary text, annotations, second sport in plans
+#   pine  #14453D  buttons, links
+#   ink   #040F0F  text and structural rules
+# Hairline #C9D3D0 is teal mixed 25 % into paper.
+base = "light"
+primaryColor = "#14453D"
+backgroundColor = "#F7F4F3"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#040F0F"
+linkColor = "#14453D"
+borderColor = "#C9D3D0"
+showWidgetBorder = true
+baseRadius = "none"
+buttonRadius = "none"
+paddingTop = "2rem"
+font = "'Schibsted Grotesk':https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap"
+headingFont = "'Schibsted Grotesk':https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap"
+# Code text uses the same grotesk: the app has no monospaced type.
+codeFont = "'Schibsted Grotesk':https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap"
+baseFontSize = 16
+headingFontWeights = [700, 700, 700, 600, 600, 600]
+greenColor = "#43C59E"
+greenBackgroundColor = "#D6F2EA"
+greenTextColor = "#14453D"
+grayColor = "#3D7068"
+dataframeHeaderBackgroundColor = "#F7F4F3"
+dataframeBorderColor = "#C9D3D0"
