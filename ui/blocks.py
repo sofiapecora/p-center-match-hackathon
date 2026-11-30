@@ -11,7 +11,8 @@ from collections.abc import Iterable, Sequence
 from datetime import date
 from html import escape
 
-from ui.pictograms import HEIGHT, PICTOGRAMS, SCENE, Placement, part_data_uri, svg_data_uri
+from ui.pictograms import slug
+from ui.scene import HEIGHT, PICTOGRAMS, SCENE, Placement, part_data_uri, svg_data_uri
 from utils.matching import CENTER_P_SPORTS, Check, Fact, Match, Question, Site
 
 THOUSANDS = "\u00a0"  # no-break space, Swedish style: 1 824 m² (a narrow one nearly vanishes in some fonts)
@@ -101,9 +102,44 @@ def fits_count(match: Match) -> str:
     return f"{sum(c.fits for c in match.checks)} of {len(match.checks)}"
 
 
+def pict(sport: str) -> str:
+    """A sport's line pictogram, decorative (the sport is named next to it)."""
+    return f'<span class="cpm-pict cpm-pict-{_e(slug(sport))}" aria-hidden="true"></span>'
+
+
+def picts(sports: Iterable[str]) -> str:
+    return '<div class="cpm-picts">' + "".join(pict(s) for s in sports) + "</div>"
+
+
+def lineup(sports: Sequence[str]) -> str:
+    """The sports as a team sheet: shirt number, pictogram, name, two columns."""
+    rows = "".join(
+        f'<li><span class="cpm-shirt" aria-hidden="true">{n}</span>{pict(s)}<span>{_e(s)}</span></li>'
+        for n, s in enumerate(sports, start=1)
+    )
+    return f'<ol class="cpm-lineup">{rows}</ol>'
+
+
+def flight(duration_s: float, label: str = "Reading your request") -> str:
+    """An arrow crossing the range to the target, timed to the analysis steps.
+
+    The arrow's flight is the progress bar: it lands as the last step ends.
+    The duration goes in as a custom property; ui/theme.css has a fallback.
+    """
+    return (
+        f'<div class="cpm-flight" role="img" aria-label="{_e(label)}" '
+        f'style="--cpm-flight-s: {duration_s:.2f}s">'
+        '<span class="cpm-lane"></span>'
+        '<span class="cpm-arrow"></span>'
+        f'<span class="cpm-target">{pict("Archery")}</span>'
+        "</div>"
+    )
+
+
 def sheet_card_head(match: Match) -> str:
     return (
         '<div class="cpm-card-head">'
+        f"{picts(match.sports)}"
         f"<h3>{_e(match.name)}</h3>"
         f'<p class="cpm-meta">{_e(match.kind)}</p>'
         "</div>"
@@ -144,6 +180,7 @@ def note(text: str) -> str:
 def detail_head(match: Match) -> str:
     return (
         '<header class="cpm-detail-head">'
+        f"{picts(match.sports)}"
         f"<h2>{_e(match.name)}</h2>"
         f'<p class="cpm-lead">{_e(match.summary)}</p>'
         f'<p class="cpm-meta">{_e(match.kind)}: {_e(" + ".join(match.sports))}</p>'

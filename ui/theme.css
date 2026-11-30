@@ -28,6 +28,7 @@
 .cpm-keyfigs,
 .cpm-dash,
 .cpm-ruled,
+.cpm-lineup,
 .cpm-checks { padding-left: 0 !important; }
 
 /* ---------- Banner ---------- */
@@ -63,7 +64,7 @@
 .cpm-brand em { font-style: normal; color: var(--cpm-pine); }
 .cpm-logo-mark { width: 44px; height: 44px; flex: none; }
 
-/* The stick-figure scene (ui/pictograms.py): the figures spread out over
+/* The stick-figure scene (ui/scene.py): the figures spread out over
    the rest of the row, out to the right edge of the window. They zigzag
    between the top and bottom of the banner, each --s rows high and tilted by
    --tilt (set per figure in ui/blocks.py). The negative right margin is the
@@ -720,6 +721,160 @@
   margin-right: 8px;
   border: 1.5px solid var(--cpm-pine);
   box-sizing: border-box;
+}
+
+/* ---------- Sport pictograms ---------- */
+
+/* Line icons after Otl Aicher's 1972 set. Each cpm-pict-SPORT class (from
+   ui/pictograms.py, loaded by streamlit_app.py) sets --cpm-icon to an SVG;
+   the SVG is used as a mask, so the icon takes the text colour. */
+.cpm-pict {
+  display: inline-block;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  background-color: currentColor;
+  -webkit-mask: var(--cpm-icon) center / contain no-repeat;
+  mask: var(--cpm-icon) center / contain no-repeat;
+}
+
+/* Sports of a match, above its name on the card and the plan sheet. */
+.cpm-picts {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--cpm-ink);
+}
+
+.cpm-picts .cpm-pict { width: 28px; height: 28px; }
+.cpm-detail-head .cpm-picts .cpm-pict { width: 36px; height: 36px; }
+
+/* ---------- Matched against: the team sheet ---------- */
+
+/* Shirt numbers are the one deliberate exception to "no decorative
+   numbering": the seven sports read as a squad. */
+.cpm-lineup {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(160px, calc(50% - 12px)), 1fr));
+  column-gap: 24px;
+}
+
+.cpm-lineup li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--cpm-hair);
+  padding: 10px 0;
+  margin: 0;
+  font-size: 15px;
+  color: var(--cpm-ink);
+}
+
+.cpm-shirt {
+  width: 22px;
+  font-size: 22px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--cpm-teal);
+  text-align: right;
+}
+
+.cpm-lineup .cpm-pict { color: var(--cpm-ink); }
+
+.cpm-lineup li:hover .cpm-shirt { color: var(--cpm-mint); }
+
+@media (max-width: 640px) {
+  .cpm-lineup { grid-template-columns: 1fr; }
+}
+
+/* ---------- Analysis: arrow to the target ---------- */
+
+/* The arrow's flight is the progress bar. It lands as the last mock step
+   ends (duration from app_pages/request.py, 1.75s if the property is lost),
+   then the target flashes mint. */
+.cpm-flight {
+  position: relative;
+  height: 48px;
+  max-width: 560px;
+  margin: 8px 0 16px;
+}
+
+.cpm-lane {
+  position: absolute;
+  left: 0;
+  right: 24px;
+  top: 50%;
+  border-top: 1px dashed var(--cpm-hair);
+}
+
+.cpm-target {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 48px;
+  height: 48px;
+  color: var(--cpm-ink);
+  animation: cpm-hit 420ms ease-out var(--cpm-flight-s, 1.75s) both;
+}
+
+.cpm-target .cpm-pict { width: 48px; height: 48px; display: block; }
+
+/* Shaft in ink, mint fletching at the tail, a solid head. The tip sits at
+   the arrow's right edge plus 8px. */
+.cpm-arrow {
+  position: absolute;
+  top: calc(50% - 1px);
+  left: 0;
+  width: 56px;
+  height: 2px;
+  background: var(--cpm-ink);
+  animation: cpm-fly var(--cpm-flight-s, 1.75s) cubic-bezier(0.25, 0.1, 0.35, 1) both;
+}
+
+.cpm-arrow::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: -5px;
+  width: 12px;
+  height: 12px;
+  background: var(--cpm-mint);
+  clip-path: polygon(0 0, 100% 42%, 100% 58%, 0 100%, 30% 50%);
+}
+
+.cpm-arrow::after {
+  content: "";
+  position: absolute;
+  right: -8px;
+  top: -4px;
+  width: 0;
+  height: 0;
+  border-left: 9px solid var(--cpm-ink);
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+
+/* Lands with its tip in the gold: the target's centre is 24px from the right. */
+@keyframes cpm-fly {
+  from { left: 0; }
+  to { left: calc(100% - 24px - 64px); }
+}
+
+@keyframes cpm-hit {
+  0% { color: var(--cpm-ink); transform: scale(1); }
+  35% { color: var(--cpm-mint); transform: scale(1.12); }
+  100% { color: var(--cpm-mint); transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cpm-arrow { animation: none; left: calc(100% - 24px - 64px); }
+  .cpm-target { animation: none; color: var(--cpm-mint); }
 }
 
 /* Small phones: the figures shrink again so the row still fits. */

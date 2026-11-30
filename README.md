@@ -81,7 +81,8 @@ app_pages/request.py    Page 1: describe a building or site, attach drawings or 
 app_pages/results.py    Page 2: matches, with an Overview tab and one tab per match
 ui/blocks.py            HTML for the display-only parts of the pages (rendered with st.html)
 ui/theme.css            Styles for those blocks and a few keyed containers
-ui/pictograms.py        The stick-figure scene in the banner
+ui/pictograms.py        Sport line icons, loaded as CSS masks
+ui/scene.py             The stick-figure scene in the banner
 utils/matching.py       Result data classes and the mock matching (no backend yet)
 utils/plans.py          Draws the concept floor plans as SVG
 utils/chat_service.py   Empty placeholder

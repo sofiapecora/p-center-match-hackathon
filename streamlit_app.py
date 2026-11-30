@@ -9,11 +9,13 @@ from pathlib import Path
 
 import streamlit as st
 
-from ui import blocks
+from ui import blocks, pictograms
 
 st.set_page_config(page_title="Center P Match", page_icon=":material/adjust:", layout="wide")
 # Styles for the display blocks in ui/blocks.py; a CSS-only st.html takes no space.
 st.html(Path(__file__).with_name("ui") / "theme.css")
+# Sport pictograms as CSS custom properties (st.html strips inline SVG).
+st.html(f"<style>{pictograms.css()}</style>")
 # The banner with the logo and the sports, above every page.
 st.html(blocks.banner())
 

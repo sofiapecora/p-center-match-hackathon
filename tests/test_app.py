@@ -24,6 +24,7 @@ def test_request_page_runs() -> None:
 
     assert not at.exception
     assert "<h1>Describe the space</h1>" in html(at)
+    assert '<ol class="cpm-lineup">' in html(at)
 
 
 def test_empty_request_is_rejected() -> None:

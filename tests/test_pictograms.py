@@ -1,24 +1,40 @@
-from ui.blocks import banner
-from ui.pictograms import PICTOGRAMS, SCENE
-from utils.matching import CENTER_P_SPORTS
+import xml.etree.ElementTree as ET
+
+from ui import blocks, pictograms
+from utils.matching import CENTER_P_SPORTS, mock_match
 
 
-def test_every_sport_is_in_the_banner_scene() -> None:
-    assert set(CENTER_P_SPORTS) <= {p.part for p in SCENE}
+def test_every_sport_has_a_pictogram() -> None:
+    assert set(pictograms.sports()) == set(CENTER_P_SPORTS)
 
 
-def test_scene_places_only_known_parts() -> None:
-    assert {p.part for p in SCENE} <= set(PICTOGRAMS)
+def test_pictograms_are_valid_svg() -> None:
+    for sport in pictograms.sports():
+        root = ET.fromstring(pictograms.svg(sport))
+        assert root.tag.endswith("svg")
+        assert root.get("viewBox") == "0 0 24 24"
 
 
-def test_parts_fit_in_their_rows() -> None:
-    # The scene is 2.3 rows high: a "both" part may fill it. Top and bottom
-    # parts alternate, so they may overlap in height but must leave a gap.
-    for p in SCENE:
-        assert p.scale <= (2.3 if p.row == "both" else 1.5), p.part
+def test_pictogram_css_has_no_less_than_sign() -> None:
+    # st.html drops a whole style element whose text contains one.
+    css = pictograms.css()
+    assert "<" not in css
+    assert all(f".cpm-pict-{pictograms.slug(s)}{{" in css for s in CENTER_P_SPORTS)
 
 
-def test_banner_names_every_sport_for_screen_readers() -> None:
-    html = banner()
-    for sport in CENTER_P_SPORTS:
-        assert sport.lower() in html
+def test_lineup_numbers_the_sports_in_order() -> None:
+    html = blocks.lineup(CENTER_P_SPORTS)
+    assert html.startswith('<ol class="cpm-lineup">')
+    for n, sport in enumerate(CENTER_P_SPORTS, start=1):
+        assert f'<span class="cpm-shirt" aria-hidden="true">{n}</span>' in html
+        assert f"cpm-pict-{pictograms.slug(sport)}" in html
+
+
+def test_match_heads_show_their_sports() -> None:
+    for match in mock_match("x").matches:
+        for head in (blocks.sheet_card_head(match), blocks.detail_head(match)):
+            assert all(f"cpm-pict-{pictograms.slug(s)}" in head for s in match.sports)
+
+
+def test_flight_carries_its_duration() -> None:
+    assert "--cpm-flight-s: 1.75s" in blocks.flight(1.75)
