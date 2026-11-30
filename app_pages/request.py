@@ -33,9 +33,7 @@ with st.container(gap=24):
 with main:
     st.html(
         blocks.lead(
-            "Write it the way you would explain it to a colleague: what the building "
-            "or site is, what is around it, and what you hope it becomes. Rough "
-            "numbers are fine. We suggest which sports could fit and sketch how."
+            "Is it an outdoors area, indoors or mixed? How big is it? Do you have more detailed planning documents of the space? Information about the social environment can also be helpful. Is there a school nearby, is this an area where many young families will live or do we expect more elderly people to use this space?"
         )
     )
     st.space("small")
@@ -69,12 +67,12 @@ with main:
 with aside:
     st.html(
         blocks.section("What helps", blocks.ruled_list(HELPFUL_DETAILS))
-        + blocks.note("Nothing is required. Missing details come back as questions.")
+        # + blocks.note("Nothing is required. Missing details come back as questions.")
     )
     st.space("medium")
     st.html(
         blocks.section("Matched against", blocks.lineup(CENTER_P_SPORTS))
-        + blocks.note("The seven precision sports in Center P: the full squad.")
+        # + blocks.note("The seven precision sports in Center P: the full squad.")
     )
 
 if find:
