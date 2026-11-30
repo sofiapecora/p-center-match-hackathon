@@ -3,6 +3,7 @@
 import { centroid, clamp, cross, dot, hex, makeBuilder, mix, norm, rgba, sub, type Prim, type RGB, type Stroke, type Vec } from "./geometry.ts";
 import { getModel } from "./models/index.ts";
 import type { Scene, SceneItem, SceneZone } from "./scene.ts";
+import { pointInPolygon } from "@cpm/shared";
 
 const FOV = (40 * Math.PI) / 180, NEAR = 0.3;
 const LIGHT = norm([-0.42, 0.85, -0.3]);
@@ -12,6 +13,13 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t 
 
 interface Cam { yaw: number; pitch: number; dist: number; t: Vec }
 interface Hall { z: SceneZone; L: number; W: number; roof: number; x0: number; zStart: number; zFloor: number; zEnd: number; cacheKey: string; faces: Prim[] }
+/** World-space floor outline of a non-rectangular hall (x along the hall, z across), scaled while sizes animate. */
+function floorOutline(h: Hall): [number, number][] | null {
+  const o = h.z.outline;
+  if (!o || o.length < 3) return null;
+  const sx = h.L / (h.z.L || 1), sz = h.W / (h.z.W || 1);
+  return o.map(([x, y]) => [h.x0 + x * sx, h.zFloor + y * sz]);
+}
 interface Item { data: SceneItem; presence: number; target: number; x: number; y: number; cache: Prim[] | null; cacheKey: string; state: unknown; top: number; dx: number; dz: number; alpha: number }
 type Screen = [number, number];
 interface Hit { key: string; poly?: Screen[]; circle?: [number, number, number] }
@@ -78,14 +86,21 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
   }
 
   function buildHallStatic(h: Hall) {
-    const key = [h.L.toFixed(2), h.W.toFixed(2), h.z.standSides, h.x0.toFixed(2), h.zFloor.toFixed(2)].join("|");
+    const key = [h.L.toFixed(2), h.W.toFixed(2), h.z.standSides, h.x0.toFixed(2), h.zFloor.toFixed(2), JSON.stringify(h.z.outline ?? null)].join("|");
     if (h.cacheKey === key) return;
     h.cacheKey = key;
     const b = makeBuilder(false, 1, 1, null);
     const { x0, zFloor: zf } = h;
-    b.rect(x0, zf, h.L, h.W, 0, pal.floor, { layer: 0.5, ord: 0.5 });
-    for (let z = zf + 0.8; z < zf + h.W; z += 0.8) b.line([[x0, 0.005, z], [x0 + h.L, 0.005, z]], pal.line, 0.5, { layer: 1, ord: 0.6, a: 0.08 });
-    b.line([[x0, 0.01, zf], [x0 + h.L, 0.01, zf], [x0 + h.L, 0.01, zf + h.W], [x0, 0.01, zf + h.W], [x0, 0.01, zf]], pal.line, 2, { layer: 1, ord: 0.7, a: 0.9 });
+    const outline = floorOutline(h);
+    if (outline) {
+      // A non-rectangular space: the floor and its edge follow the drawn outline.
+      b.decal(outline.map(([x, z]) => [x, z] as [number, number]), 0, pal.floor, { layer: 0.5, ord: 0.5 });
+      b.line([...outline, outline[0]!].map(([x, z]) => [x, 0.01, z] as Vec), pal.line, 2, { layer: 1, ord: 0.7, a: 0.9 });
+    } else {
+      b.rect(x0, zf, h.L, h.W, 0, pal.floor, { layer: 0.5, ord: 0.5 });
+      for (let z = zf + 0.8; z < zf + h.W; z += 0.8) b.line([[x0, 0.005, z], [x0 + h.L, 0.005, z]], pal.line, 0.5, { layer: 1, ord: 0.6, a: 0.08 });
+      b.line([[x0, 0.01, zf], [x0 + h.L, 0.01, zf], [x0 + h.L, 0.01, zf + h.W], [x0, 0.01, zf + h.W], [x0, 0.01, zf]], pal.line, 2, { layer: 1, ord: 0.7, a: 0.9 });
+    }
     const stand = (dir: -1 | 1, edge: number) => {
       const tiers = 6, depth = 0.5, segment = 6;
       for (let k = 0; k < tiers; k++) {
@@ -242,6 +257,24 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
       buildHallStatic(h);
       for (const f of h.faces) list.push({ f, dx: 0, dz: 0, it: null });
       const { x0, zStart: zs, zEnd: ze, L } = h, Y = h.roof, b = makeBuilder(false, 1, 1, null);
+      const outline = floorOutline(h);
+      if (outline) {
+        // Walls along every edge of the outline; only those facing away from the camera are drawn, as for a box.
+        const n = outline.length;
+        for (let i = 0; i < n; i++) {
+          const [ax, az] = outline[i]!, [bx, bz] = outline[(i + 1) % n]!;
+          let nx = bz - az, nz = -(bx - ax);
+          const len = Math.hypot(nx, nz) || 1; nx /= len; nz /= len;
+          if (pointInPolygon(outline, (ax + bx) / 2 + nx * 0.05, (az + bz) / 2 + nz * 0.05)) { nx = -nx; nz = -nz; }
+          const mid: Vec = [(ax + bx) / 2, Y / 2, (az + bz) / 2];
+          if (dot([nx, 0, nz], sub(eye, mid)) < 0) b.quad([[ax, 0, az], [bx, 0, bz], [bx, Y, bz], [ax, Y, az]], pal.line, { layer: 0, a: 0.07, flat: true, nokey: true, stroke: { col: pal.line, lw: 1, a: 0.25 } });
+          b.line([[ax, 0, az], [ax, Y, az]], pal.line, 1, { a: 0.35 });
+        }
+        b.line([...outline, outline[0]!].map(([x, z]) => [x, Y, z] as Vec), pal.line, 1.6, { a: h.z.ceilingKnown ? 0.7 : 0.25, dash: h.z.ceilingKnown ? null : [6, 6] });
+        if (cam.pitch < 1.1) for (let z = h.zFloor + 4; z < h.zFloor + h.W - 2; z += 6) for (let x = x0 + 4; x < x0 + L - 2; x += 6) {
+          if (pointInPolygon(outline, x + 0.8, z + 0.15)) b.box(x, Y - 0.35, z, 1.6, 0.1, 0.3, [250, 244, 214], { emit: true, sh: false, nokey: true });
+        }
+      } else {
       // Walls that face away from the camera, as a faint backdrop.
       const walls: [Vec, Vec, Vec, Vec, Vec][] = [
         [[x0, 0, zs], [x0 + L, 0, zs], [x0 + L, Y, zs], [x0, Y, zs], [0, 0, -1]], [[x0, 0, ze], [x0 + L, 0, ze], [x0 + L, Y, ze], [x0, Y, ze], [0, 0, 1]],
@@ -255,6 +288,7 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
       for (const [x, z] of [[x0, zs], [x0 + L, zs], [x0 + L, ze], [x0, ze]] as const) b.line([[x, 0, z], [x, Y, z]], pal.line, 1, { a: 0.35 });
       for (let x = x0 + 6; x < x0 + L - 1; x += 6) b.line([[x, Y, zs], [x, Y, ze]], pal.line, 0.7, { a: 0.2 });
       if (cam.pitch < 1.1) for (const zr of [0.25, 0.5, 0.75].map((t) => zs + (ze - zs) * t)) for (let x = x0 + 4; x < x0 + L - 2; x += 6) b.box(x, Y - 0.35, zr - 0.15, 1.6, 0.1, 0.3, [250, 244, 214], { emit: true, sh: false, nokey: true });
+      }
       const zf = h.zFloor;
       b.line([[x0 - 1.6, 0, zf], [x0 - 1.6, Y, zf]], pal.line, 2, { a: 0.9 });
       b.line([[x0 - 2.1, Y, zf], [x0 - 1.1, Y, zf]], pal.line, 2, { a: 0.9 });

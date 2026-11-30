@@ -1,8 +1,8 @@
 /* Turns an EngineResult into what the renderer draws. No second fitting happens here. */
-import { VERDICT_LABEL, variantOf, type EngineData, type EngineResult, type Verdict } from "@cpm/shared";
+import { VERDICT_LABEL, outlineOf, variantOf, type EngineData, type EngineResult, type Verdict } from "@cpm/shared";
 
 export interface CeilingNeed { value: number | null; strength: string; recordId: string }
-export interface SceneZone { id: string; name: string; L: number; W: number; roof: number; ceilingKnown: boolean; standSides: number; stands: string }
+export interface SceneZone { id: string; name: string; L: number; W: number; roof: number; ceilingKnown: boolean; standSides: number; stands: string; outline?: [number, number][] }
 export interface SceneItem {
   key: string; code: string; zoneIndex: number; x: number; y: number; l: number; w: number; a: number; b: number;
   rotated: boolean; variantKey: string; ghost: boolean; verdict: Verdict; name: string; variantName: string;
@@ -17,7 +17,7 @@ export function buildScene(data: EngineData, result: EngineResult, slot: number)
   const items: SceneItem[] = [];
   result.plan.halls.forEach((hall, zoneIndex) => {
     const z = result.zones.find((x) => x.id === hall.zoneId)!;
-    zones.push({ id: z.id, name: z.name, L: z.L!, W: z.W!, roof: z.ceiling ?? UNKNOWN_ROOF, ceilingKnown: z.ceiling != null, standSides: z.stand_sides, stands: z.stands ?? "" });
+    zones.push({ id: z.id, name: z.name, L: z.L!, W: z.W!, roof: z.ceiling ?? UNKNOWN_ROOF, ceilingKnown: z.ceiling != null, standSides: z.stand_sides, stands: z.stands ?? "", outline: outlineOf(z) ?? undefined });
     const pieces = [...hall.fixed.map((p) => ({ ...p, fixed: true })), ...(hall.slots[slot] ?? []).map((p) => ({ ...p, fixed: false }))];
     for (const p of pieces) {
       const v = variantOf({ data, options: result.options }, p.c);

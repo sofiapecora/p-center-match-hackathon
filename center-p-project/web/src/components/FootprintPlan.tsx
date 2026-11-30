@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { EngineResult } from "@cpm/shared";
+import { zoneArea, type EngineResult } from "@cpm/shared";
 import { useData } from "./common.tsx";
 
 const MARGIN = 14, STAND = 3;
@@ -27,10 +27,12 @@ export function FootprintPlan({ result, slot }: { result: EngineResult; slot: nu
     const ticks = Array.from({ length: Math.floor(z.L! / 5) + 1 }, (_, t) => t * 5);
     return (
       <g key={z.id}>
-        <text x={MARGIN} y={top + 15} fontSize={WIDTH < 500 ? 12 : 15} fontWeight="600">{z.name} · {z.L} × {z.W} m · ceiling {z.ceiling ?? "unknown"}{z.ceiling != null ? " m" : ""}</text>
+        <text x={MARGIN} y={top + 15} fontSize={WIDTH < 500 ? 12 : 15} fontWeight="600">{z.name} · {z.L} × {z.W} m{z.outline && z.outline.length >= 3 ? ` outer, ${Math.round(zoneArea(z)!)} m² shaped` : ""} · ceiling {z.ceiling ?? "unknown"}{z.ceiling != null ? " m" : ""}</text>
         {z.stand_sides >= 1 && <><rect x={MARGIN} y={top + 24} width={fw} height={STAND * k} fill="url(#stand)" stroke="var(--ink)" /><text x={MARGIN + 6} y={top + 24 + (STAND * k) / 2 + 4} fontSize="12">Fixed stands</text></>}
         {z.stand_sides >= 2 && <rect x={MARGIN} y={floor + fh} width={fw} height={STAND * k} fill="url(#stand)" stroke="var(--ink)" />}
-        <rect x={MARGIN} y={floor} width={fw} height={fh} fill="var(--paper-3)" stroke="var(--ink)" strokeWidth="2" />
+        {z.outline && z.outline.length >= 3
+          ? <polygon points={z.outline.map(([x, yy]) => `${MARGIN + x * k},${floor + yy * k}`).join(" ")} fill="var(--paper-3)" stroke="var(--ink)" strokeWidth="2" />
+          : <rect x={MARGIN} y={floor} width={fw} height={fh} fill="var(--paper-3)" stroke="var(--ink)" strokeWidth="2" />}
         {/* dimension line with a tick every 5 m */}
         <line x1={MARGIN} x2={MARGIN + fw} y1={end + 10} y2={end + 10} stroke="var(--ink)" />
         {ticks.map((m) => <g key={m}><line x1={MARGIN + m * k} x2={MARGIN + m * k} y1={end + 6} y2={end + 14} stroke="var(--ink)" /><text x={MARGIN + m * k} y={end + 26} fontSize="11" textAnchor="middle">{m}</text></g>)}

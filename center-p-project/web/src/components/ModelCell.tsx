@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { EngineOptions, EngineResult, SiteCard, Zone } from "@cpm/shared";
+import { zoneArea, type EngineOptions, type EngineResult, type SiteCard, type Zone } from "@cpm/shared";
 import { Hall3D, type Hall3DHandle } from "../three/Hall3D.tsx";
 import { buildScene } from "../three/scene.ts";
 import { FootprintPlan, describePlan } from "./FootprintPlan.tsx";
@@ -146,7 +146,7 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
         <div className="slab-section small">
           {result.plan.halls.map((h) => {
             const z = result.zones.find((x) => x.id === h.zoneId)!;
-            const used = [...h.fixed, ...(h.slots[slot] ?? [])].reduce((s, p) => s + p.l * p.w, 0), total = z.L! * z.W!;
+            const used = [...h.fixed, ...(h.slots[slot] ?? [])].reduce((s, p) => s + p.l * p.w, 0), total = zoneArea(z) ?? z.L! * z.W!;
             return <div key={z.id}><span className="mono">{z.name}: {Math.round(used)} of {Math.round(total)} m² used</span><div className="meter"><i style={{ width: `${Math.min(100, (100 * used) / total)}%` }} /></div></div>;
           })}
           {result.plan.unplaced.length > 0 && <p>Not placed: {result.plan.unplaced.map(([c, why]) => `${name(c)} (${why})`).join("; ")}.</p>}

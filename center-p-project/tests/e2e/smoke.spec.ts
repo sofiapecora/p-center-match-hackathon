@@ -120,6 +120,7 @@ test("typed dimensions work without a model, and an outdoor site has no floor fi
   expect(await verdict(page, "AR")).toBe("WI");
   expect(await verdict(page, "CA")).toBe("MI");
 
+  await page.getByText(/^More details/).first().click();
   await page.getByRole("button", { name: "Edit Hall 1 kind" }).click();
   await page.getByLabel("Hall 1 kind").selectOption("outdoor_area");
   await page.getByRole("button", { name: "Save" }).click();

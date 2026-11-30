@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { analyze, buildFallback, defaultOptions, emptyZone, type EngineData, type EngineOptions, type EngineResult, type JudgementCheck, type Project, type SiteCard, type SitePatch, type StageTiming } from "@cpm/shared";
+import { analyze, buildFallback, defaultOptions, emptyZone, type EngineData, type EngineOptions, type EngineResult, type JudgementCheck, type Project, type SiteCard, type SitePatch, type StageTiming, type Zone } from "@cpm/shared";
 import { api, type Health } from "./api.ts";
 import { InputRail, type UploadRequest } from "./components/InputRail.tsx";
 import { SiteData, acceptAll, setZoneField, parseField } from "./components/SiteCardEditor.tsx";
@@ -135,7 +135,13 @@ export function App() {
   const dirty = !!site && !!confirmed && JSON.stringify(site.zones) !== JSON.stringify(confirmed.zones);
 
   const slide = (zoneId: string, field: "ceiling" | "W" | "L", value: number) => {
-    setSite((s) => s && { ...s, zones: s.zones.map((z) => (z.id === zoneId ? { ...z, [field]: value } : z)) });
+    // A drawn outline stretches with the length or width slider, so the what-if keeps its shape.
+    const stretch = (z: Zone): Zone => {
+      if (!z.outline || (field !== "L" && field !== "W")) return { ...z, [field]: value };
+      const f = value / ((field === "L" ? z.L : z.W) || value);
+      return { ...z, [field]: value, outline: z.outline.map(([x, y]) => (field === "L" ? [x * f, y] : [x, y * f]) as [number, number]) };
+    };
+    setSite((s) => s && { ...s, zones: s.zones.map((z) => (z.id === zoneId ? stretch(z) : z)) });
     changed();
   };
   const changeOptions = (patch: Partial<EngineOptions>) => {
