@@ -36,9 +36,10 @@
 /* A band across the full window, like the header on rf.se, in a pale mint
    wash: the colour of the team sketch's left-to-right fade at about 85%
    across. The border-image paints it past the content edges without
-   widening the page. */
+   widening the page; the band reaches up to the top of the window. */
 .cpm-banner {
   --cpm-wash: color-mix(in srgb, var(--cpm-mint) 18%, #FFFFFF);
+  position: relative;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -46,6 +47,26 @@
   padding: 12px 0;
   margin-bottom: 24px;
   border-image: conic-gradient(var(--cpm-wash) 0 0) fill 0 / / 100vmax 100vmax 0;
+}
+
+/* Instead of a hard edge, the wash fades down into the page, easing out
+   so the end of the fade isn't visible either. It is painted full-bleed
+   like the band, in the space above the page title, and lets clicks
+   through. */
+.cpm-banner::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 48px;
+  pointer-events: none;
+  border-image: linear-gradient(
+      var(--cpm-wash),
+      color-mix(in srgb, var(--cpm-wash) 45%, transparent) 45%,
+      transparent
+    )
+    fill 0 / / 0 100vmax;
 }
 
 .cpm-brand {
