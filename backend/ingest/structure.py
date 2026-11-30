@@ -11,9 +11,9 @@ import re
 from collections import defaultdict
 
 from . import llm
-from .models import Evidence, Fact, StructuredExtraction, TextItem, Zone
+from .models import Evidence, Fact, ImageReport, StructuredExtraction, TextItem, Zone
 
-PROMPT_VERSION = "structure-v3"
+PROMPT_VERSION = "structure-v4"
 
 # Key criteria the matching engine needs; missing ones are listed per zone as unknown.
 KEY_FIELDS = [
@@ -22,12 +22,19 @@ KEY_FIELDS = [
 ]
 PLACE_KINDS = {"hall", "room", "outdoor_area", "building"}
 # Fields that should have one value per zone: different numbers here = conflict.
+# Fields whose value is normalised by the model (indoor/outdoor, true/false), not quoted.
+NORMALISED_FIELDS = {"indoor_outdoor", "water_access"}
 SINGLE_VALUE_FIELDS = {"clear_length", "clear_width", "clear_activity_area", "clear_ceiling_height", "gross_area"}
 
 SYSTEM_PROMPT = """\
 You turn passages from Swedish municipal/venue documents into structured site parameters for \
 a tool that matches sites to precision sports. Each passage has an ID (S1, S2, ...), page, and \
 optional zone/category hints.
+
+You may also get drawing reports (IDs R1, R2, ...) written by an image agent that read a floor \
+plan. From a report use ONLY values tagged [read] or [measured]. Ignore anything tagged \
+[estimated], [interpretation], [unknown] or [from_text] (those come from the passages anyway), \
+and ignore its sport screening and questions. Cite the R ID for facts taken from a report.
 
 Group the facts by ZONE (the place they describe):
 - one zone per hall, room or outdoor area, named as in the document (e.g. "Hall A", "Hall B")
@@ -42,6 +49,11 @@ label matches <zone>". Otherwise put it in a zone of kind "unassigned" named "Ej
 explicitly says it applies to each of them.
 
 Fields:
+- indoor_outdoor: `value` must be exactly "indoor", "outdoor" or "both". Use it when a passage \
+says so (inomhus/utomhus) or the zone is named as an indoor room type (hall, idrottshall, \
+sporthall, gymnastiksal, lokal), or a report states the setting as [read].
+- water_access: `value` "true"/"false", only if a passage states water/brygga/sjö access or its absence.
+- current_use: who/what uses the place today, if stated.
 - clear_length / clear_width: the longer side is length. "42x21 meter" -> length 42 m, width 21 m.
 - clear_activity_area: floor/playing area of that zone (golvyta, spelyta). gross_area: BTA, \
 total building/site area, combined areas. Always fill measurement_basis for areas and sizes.
@@ -66,7 +78,7 @@ numbers (e.g. lift "HxBxL: 2,3 x 1,1 x 2,1 ... 1075 kg / 14 Personer"), make one
 - `number`: the same number with a decimal point (9.9, 3500), or null for text values. \
 `unit`: only for numbers (m, m2, kg, persons, A, ...); null for text values.
 - approximate=true if the source says ca/cirka/ungefär/omkring.
-- Every fact must cite at least one passage ID that states it.
+- Every fact must cite at least one passage or report ID that states it.
 - The user's description is context only (what they are interested in); never a source.
 """
 
@@ -104,14 +116,22 @@ def value_in_sources(value: str, number: float | None, sources: list[str]) -> bo
 
 
 def structure_document(
-    items: list[TextItem], user_text: str | None, file: str, use_cache: bool = True
+    items: list[TextItem],
+    user_text: str | None,
+    file: str,
+    reports: list[ImageReport] | None = None,
+    use_cache: bool = True,
 ) -> tuple[list[Zone], list[str]]:
-    """Returns (zones, warnings)."""
-    if not items:
+    """Returns (zones, warnings). `reports`: Image Parsing Agent output for this document's plans."""
+    reports = reports or []
+    if not items and not reports:
         return [], []
     by_id = {t.source_id: t for t in items}
+    report_by_id = {f"R{n}": r for n, r in enumerate(reports, start=1)}
     passages = _render_passages(items)
     prompt = f"Document: {file}\n\n<passages>\n{passages}\n</passages>"
+    for rid, r in report_by_id.items():
+        prompt += f"\n\n<drawing_report id=\"{rid}\" page=\"{r.page}\">\n{r.report}\n</drawing_report>"
     if user_text:
         prompt += f"\n\n<user_description>\n{user_text}\n</user_description>"
 
@@ -120,7 +140,7 @@ def structure_document(
         system=SYSTEM_PROMPT,
         content=[{"type": "text", "text": prompt}],
         schema=StructuredExtraction,
-        cache_key=["structure", PROMPT_VERSION, file, passages, user_text or ""],
+        cache_key=["structure", PROMPT_VERSION, file, prompt],
         use_cache=use_cache,
         max_tokens=32000,
         stream=True,
@@ -131,18 +151,31 @@ def structure_document(
     for ez in extraction.zones:
         fields: dict[str, list[Fact]] = defaultdict(list)
         for ef in ez.facts:
-            ids = [i for i in ef.source_ids if i in by_id]
+            ids = [i for i in ef.source_ids if i in by_id or i in report_by_id]
             if not ids:
                 warnings.append(f"{file} / {ez.name}: dropped '{ef.field}={ef.value}' (no valid source cited)")
                 continue
-            evidence = [
-                Evidence(source_id=i, file=by_id[i].file, page=by_id[i].page, quote=by_id[i].text) for i in ids
-            ]
+            evidence, source_texts = [], []
+            for i in ids:
+                if i in by_id:
+                    t = by_id[i]
+                    evidence.append(Evidence(source_id=i, file=t.file, page=t.page, quote=t.text))
+                    source_texts.append(t.text)
+                else:
+                    r = report_by_id[i]
+                    evidence.append(Evidence(source_id=i, file=r.file, page=r.page,
+                                             quote=f"drawing report for {r.image_id}"))
+                    source_texts.append(r.report)
+            in_source = (
+                ef.field in NORMALISED_FIELDS
+                or value_in_sources(ef.value, ef.number, source_texts)
+            )
             fields[ef.field].append(Fact(
                 label=ef.label, value=ef.value, number=ef.number, unit=ef.unit,
                 approximate=ef.approximate, measurement_basis=ef.measurement_basis,
                 status="estimate" if ef.approximate else "extracted_unconfirmed",
-                value_in_source=value_in_sources(ef.value, ef.number, [e.quote for e in evidence]),
+                value_in_source=in_source,
+                provenance="stated" if any(i in by_id for i in ids) else "derived_from_drawing",
                 evidence=evidence, note=ef.note,
             ))
 

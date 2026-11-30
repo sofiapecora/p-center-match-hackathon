@@ -20,8 +20,18 @@ class VenueAnalysisRequest(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    images: list[str]
-    text: list[str]
+    images: list[str] = Field(default_factory=list, description="Base64 PNG/JPG files (plans, photos)")
+    text: list[str] = Field(default_factory=list, description="The user's own description of the site")
+    pdfs: list[str] = Field(default_factory=list, description="Base64 PDF documents")
+    pdf_names: list[str] = Field(default_factory=list, description="Optional file names, same order as pdfs")
+    image_names: list[str] = Field(default_factory=list, description="Optional file names, same order as images")
+    location: str | None = Field(
+        default=None,
+        description="Where the site is: a Google Maps link or coordinates 'lat, lon' (e.g. '59.8586, 17.6389')",
+        examples=["59.8586, 17.6389", "https://www.google.com/maps/@59.8586,17.6389,15z"],
+    )
+    analyze: bool = Field(default=False, description="Also run the venue analysis for every site found")
+    use_llm: bool = Field(default=True, description="False = offline keyword filter only (no site cards)")
 
     @field_validator("images")
     @classmethod
@@ -32,6 +42,93 @@ class ChatRequest(BaseModel):
             except binascii.Error as exc:
                 raise ValueError(f"images[{index}] is not valid base64") from exc
         return images
+
+    @field_validator("pdfs")
+    @classmethod
+    def pdfs_must_be_base64_pdf(cls, pdfs: list[str]) -> list[str]:
+        for index, pdf in enumerate(pdfs):
+            try:
+                head = base64.b64decode(pdf[:12], validate=True)
+            except binascii.Error as exc:
+                raise ValueError(f"pdfs[{index}] is not valid base64") from exc
+            if not head.startswith(b"%PDF-"):
+                raise ValueError(f"pdfs[{index}] is not a PDF")
+        return pdfs
+
+
+# --------------------------------------------------------------------------- #
+# Parsed site data (output of document ingestion)
+# Field names follow `site_card_schema` in data/center_p_requirements_v1.json,
+# because the gate tests there read exactly these fields.
+# --------------------------------------------------------------------------- #
+Provenance = Literal["stated", "derived_from_drawing", "assumed", "unknown"]
+
+
+class CardValue(BaseModel):
+    value: list[float] | bool | float | str | None = None
+    provenance: Provenance = "unknown"
+    note: str | None = None
+
+
+class SiteCard(BaseModel):
+    """One place (hall, room, outdoor area) described by the uploaded documents."""
+
+    name: str
+    kind: str = Field(description="hall | room | outdoor_area | building | combined | whole_site")
+    setting: CardValue = Field(description="indoor | outdoor | both")
+    ceiling_height_m: CardValue
+    dimensions_m: CardValue = Field(description="[length, width]")
+    reported_area_m2: CardValue = Field(description="area as reported (gross, may include support spaces)")
+    usable_area_m2: CardValue
+    clear_rectangle_m: CardValue = Field(description="largest free [length, width] without obstacles")
+    max_clear_length_m: CardValue
+    water_access: CardValue
+    obstacles: CardValue
+    surface: CardValue
+    alterations: CardValue
+    parking: CardValue
+    available_hours: CardValue
+    existing_users: CardValue
+    details: dict[str, list[str]] = Field(
+        default_factory=dict,
+        description="Other facts by criterion: accessibility, support_spaces, spectators, lighting, ...",
+    )
+    missing: list[str] = Field(default_factory=list, description="Key fields still unknown -> ask")
+    conflicts: list[str] = Field(default_factory=list)
+
+
+class Location(BaseModel):
+    """Parsed site location (placeholder: not used downstream yet)."""
+
+    raw: str
+    kind: Literal["coordinates", "google_maps_link", "unparsed"]
+    lat: float | None = None
+    lon: float | None = None
+    note: str | None = None
+
+
+class PlanReport(BaseModel):
+    file: str
+    page: int | None
+    report: str = Field(description="Image Parsing Agent output (plain text)")
+
+
+class ChatResponse(BaseModel):
+    documents: list[str]
+    user_text: str | None
+    location: Location | None = None
+    sites: list[SiteCard] = Field(description="One card per hall/room/area")
+    facility: SiteCard | None = Field(
+        default=None, description="Facts about the facility as a whole (parking, lifts, toilets, ...)"
+    )
+    plan_reports: list[PlanReport] = Field(default_factory=list)
+    unassigned_facts: list[str] = Field(
+        default_factory=list, description="Facts found in the documents that could not be tied to a place"
+    )
+    analyses: dict[str, "VenueAnalysisResult"] = Field(
+        default_factory=dict, description="Site name -> venue analysis (only when analyze=true)"
+    )
+    warnings: list[str] = Field(default_factory=list)
 
 
 class RequirementCheck(BaseModel):
@@ -53,3 +150,6 @@ class VenueAnalysisResult(BaseModel):
 
     venue_summary: str
     sports: list[SportAssessment]
+
+
+ChatResponse.model_rebuild()

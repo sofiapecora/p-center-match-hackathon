@@ -5,19 +5,10 @@ The requirements in data/ are sent as the system context, and the venue data is 
 
 from __future__ import annotations
 
-import json
-import os
-from pathlib import Path
-
 import anthropic
-from dotenv import load_dotenv
 
+from backend.config import ANALYSIS_MODEL as MODEL, DATA_DIR
 from backend.schemas import VenueAnalysisRequest, VenueAnalysisResult
-
-load_dotenv()
-
-MODEL = os.getenv("CENTERP_MODEL", "claude-sonnet-5-5")
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 PROMPT_TEMPLATE = """Below are the characteristics of a venue (terrain), grouped by stage: \
 dimensions, ceiling height, and so on.
@@ -36,9 +27,6 @@ suggestions. Do not offer it as an option even if other requirements look fine.
 or fails.
 4. Mark only values that are missing from the venue data as "More information needed". \
 A missing value is not a reason to reject a sport.
-
-Return only a JSON object that matches this JSON schema, with no text before or after it:
-{schema}
 """
 
 
@@ -49,23 +37,20 @@ def load_requirements() -> str:
 
 def analyze_venue(request: VenueAnalysisRequest) -> VenueAnalysisResult:
     """Return the sports this venue could host, as a structured result for downstream reasoning."""
-    prompt = PROMPT_TEMPLATE.format(
-        venue=request.venue,
-        schema=json.dumps(VenueAnalysisResult.model_json_schema(), indent=2),
-    )
-    response = anthropic.Anthropic().messages.create(
+    prompt = PROMPT_TEMPLATE.format(venue=request.venue)
+    # Structured output: the API guarantees the response matches VenueAnalysisResult
+    # (no invalid enum values, no text around the JSON). Streamed so 7 sports never time out.
+    with anthropic.Anthropic().messages.stream(
         model=MODEL,
-        max_tokens=4096,
+        max_tokens=16000,
         output_config={"effort": "low"},
         system=load_requirements(),
         messages=[{"role": "user", "content": prompt}],
-    )
-    text = "".join(block.text for block in response.content if block.type == "text")
-    return VenueAnalysisResult.model_validate_json(_strip_code_fence(text))
-
-
-def _strip_code_fence(text: str) -> str:
-    text = text.strip()
-    if text.startswith("```"):
-        text = text.split("\n", 1)[1].rsplit("```", 1)[0]
-    return text.strip()
+        output_format=VenueAnalysisResult,
+    ) as stream:
+        response = stream.get_final_message()
+    if response.stop_reason == "refusal":
+        raise RuntimeError("venue analysis: model refused")
+    if response.parsed_output is None:
+        raise RuntimeError(f"venue analysis: no valid output (stop_reason={response.stop_reason})")
+    return response.parsed_output

@@ -78,7 +78,7 @@ FieldName = Literal[
     # context
     "gross_area", "columns_obstacles", "entrances", "loading_access", "rigging_load_capacity",
     "power_supply", "parking", "public_transport", "owner_operator", "planning_status",
-    "alterations_possible", "location", "other",
+    "alterations_possible", "water_access", "current_use", "location", "other",
 ]
 ZoneKind = Literal["hall", "room", "outdoor_area", "building", "whole_site", "combined", "unassigned"]
 
@@ -126,6 +126,7 @@ class Fact(BaseModel):
     measurement_basis: str | None = None
     status: Literal["extracted_unconfirmed", "estimate", "conflicting"] = "extracted_unconfirmed"
     value_in_source: bool = Field(description="The number/value text was found in the cited passage(s).")
+    provenance: Literal["stated", "derived_from_drawing"] = "stated"
     evidence: list[Evidence]
     note: str | None = None
 

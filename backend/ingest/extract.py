@@ -12,7 +12,7 @@ from PIL import Image
 
 from .models import DocInfo, ImageItem, PageKind, TextItem
 
-IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg"}
+IMAGE_FORMATS = {"PNG", "JPEG"}      # accepted standalone image files
 RENDER_DPI = 150
 DRAWING_DPI = 200          # plans: small labels need more pixels
 MAX_SIDE_PX = 2400          # downscale anything bigger before sending to the API
@@ -65,9 +65,14 @@ def _to_png_item(img: Image.Image, **kw) -> ImageItem:
 
 
 def extract_pdf(path: Path, dpi: int = RENDER_DPI) -> tuple[DocInfo, list[TextItem], list[ImageItem]]:
-    raw = path.read_bytes()
+    return extract_pdf_bytes(path.name, path.read_bytes(), dpi)
+
+
+def extract_pdf_bytes(
+    name: str, raw: bytes, dpi: int = RENDER_DPI
+) -> tuple[DocInfo, list[TextItem], list[ImageItem]]:
     doc = pymupdf.open(stream=raw, filetype="pdf")
-    stem = path.stem
+    stem = Path(name).stem
     texts: list[TextItem] = []
     images: list[ImageItem] = []
     page_kinds: dict[int, PageKind] = {}
@@ -80,14 +85,14 @@ def extract_pdf(path: Path, dpi: int = RENDER_DPI) -> tuple[DocInfo, list[TextIt
 
         page_text = page.get_text("text").strip()
         if page_text:
-            texts.append(TextItem(source="pdf_text", text=page_text, file=path.name, page=pno))
+            texts.append(TextItem(source="pdf_text", text=page_text, file=name, page=pno))
 
         if kind != "text":
             # Whole page goes to vision: drawings, scans, photos, mixed layouts.
             pix = page.get_pixmap(dpi=DRAWING_DPI if kind == "drawing" else dpi)
             img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
             images.append(_to_png_item(
-                img, image_id=f"{stem}-p{pno}", file=path.name, page=pno,
+                img, image_id=f"{stem}-p{pno}", file=name, page=pno,
                 origin="page_render", page_kind=kind,
             ))
             continue
@@ -108,17 +113,22 @@ def extract_pdf(path: Path, dpi: int = RENDER_DPI) -> tuple[DocInfo, list[TextIt
             except Exception:  # broken/odd image streams are not worth failing on
                 continue
             images.append(_to_png_item(
-                img, image_id=f"{stem}-p{pno}-img{n + 1}", file=path.name, page=pno,
+                img, image_id=f"{stem}-p{pno}-img{n + 1}", file=name, page=pno,
                 origin="embedded", page_kind=kind,
             ))
 
-    info = DocInfo(file=path.name, sha256=sha256_bytes(raw), pages=doc.page_count, page_kinds=page_kinds)
+    info = DocInfo(file=name, sha256=sha256_bytes(raw), pages=doc.page_count, page_kinds=page_kinds)
     doc.close()
     return info, texts, images
 
 
 def extract_image_file(path: Path) -> ImageItem:
-    img = Image.open(path)
-    img.load()
-    return _to_png_item(img, image_id=path.stem, file=path.name, page=None, origin="image_file")
+    return extract_image_bytes(path.name, path.read_bytes())
 
+
+def extract_image_bytes(name: str, raw: bytes) -> ImageItem:
+    img = Image.open(io.BytesIO(raw))
+    if img.format not in IMAGE_FORMATS:
+        raise ValueError(f"{name}: unsupported image format {img.format}")
+    img.load()
+    return _to_png_item(img, image_id=Path(name).stem, file=name, page=None, origin="image_file")

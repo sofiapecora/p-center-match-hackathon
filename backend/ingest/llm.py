@@ -4,21 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 from typing import TypeVar
 
 import anthropic
-from dotenv import load_dotenv
 from pydantic import BaseModel
 
-load_dotenv()
-
-MODEL = os.getenv("CENTERP_MODEL", "claude-opus-5-5")
-EFFORT = os.getenv("CENTERP_EFFORT", "high")       # low | medium | high | xhigh | max
-CACHE_DIR = Path(os.getenv("CENTERP_CACHE_DIR", ".cache/llm"))
-# Server-side refusal fallback is a beta feature; proxies may not support it. Opt in with 1.
-USE_FALLBACKS = os.getenv("CENTERP_USE_FALLBACKS", "0") == "1"
+from backend.config import CACHE_DIR, INGEST_EFFORT as EFFORT, INGEST_MODEL as MODEL, USE_FALLBACKS
 
 T = TypeVar("T", bound=BaseModel)
 

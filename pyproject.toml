@@ -14,6 +14,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "pymupdf>=2.2",
     "python-dotenv>=1.2.4",
+    "python-multipart>=0.0.34",
     "streamlit>=1.67.0",
     "uvicorn>=0.55.0",
 ]
