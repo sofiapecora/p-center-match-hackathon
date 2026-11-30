@@ -9,6 +9,7 @@ from utils.matching import CENTER_P_SPORTS, EXAMPLE_DESCRIPTION, mock_match
 
 # Short pauses so the mock analysis reads as steps. Remove with the real service.
 STEP_PAUSE_S = 0.35
+ANALYSIS_STEPS = 5
 
 HELPFUL_DETAILS = (
     "Size and shape, in m² or rough dimensions",
@@ -72,8 +73,8 @@ with aside:
     )
     st.space("medium")
     st.html(
-        blocks.section("Matched against", blocks.ruled_list(CENTER_P_SPORTS, columns=2))
-        + blocks.note("The seven precision sports in Center P.")
+        blocks.section("Matched against", blocks.lineup(CENTER_P_SPORTS))
+        + blocks.note("The seven precision sports in Center P: the full squad.")
     )
 
 if find:
@@ -83,6 +84,8 @@ if find:
         st.stop()
 
     names = [f.name for f in files]
+    # The arrow lands on the target as the last step ends.
+    main.html(blocks.flight(STEP_PAUSE_S * ANALYSIS_STEPS))
     with main, st.status("Reading your request…", expanded=True, type="compact") as status:
         words = len(description.split())
         st.write(f"Description: {words} words")

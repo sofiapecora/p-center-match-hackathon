@@ -24,7 +24,8 @@ Replace `mock_match` with a call to the real matching service later. The pages o
 A "drawing set" look, after Vignelli and Swiss design:
 
 - One typeface, Proxima Nova, as on rf.se, for text, headings and code, with rf.se's fallbacks (`proxima-nova, Arial, Helvetica, sans-serif`). No monospace. The font is commercial: the files in `static/fonts/proxima-nova/` (weights 400, 500, 700) come from rf.se and are used with the sports confederation's agreement for this hackathon. Don't publish them (for example by making this repo public) without checking the licence. They're served through Streamlit's static file serving (`[server] enableStaticServing` and `[[theme.fontFaces]]` in `.streamlit/config.toml`). There is no 600 weight, so semibold text renders bold.
-- Hierarchy by size and weight. No decorative numbering.
+- Hierarchy by size and weight. No decorative numbering, with one exception: "Matched against" on the request page is a team sheet, with shirt numbers 1–7.
+- Sport pictograms after Otl Aicher's 1972 Munich set: thin square-capped lines on a 24-unit box, one per Center P sport. They head the "Matched against" list, the overview cards and the match tabs.
 - Square corners, no shadows. 1px rules instead of cards: ink for structure, hairline between rows.
 - Figures use tabular numerals. The theme is locked to light.
 
@@ -55,6 +56,8 @@ Plans colour sports by their order within a match, not by sport: the first sport
 
   Never target Streamlit's generated class names or test IDs.
 - Plans are SVG strings from `utils/plans.py`, shown with `st.image`.
+- Pictograms are SVG strings in `ui/pictograms.py`. Since `st.html` strips SVG, `streamlit_app.py` loads them as CSS: each `.cpm-pict-<sport>` class sets `--cpm-icon` to a URL-encoded data URI, and `.cpm-pict` in `ui/theme.css` uses it as a mask, so icons take the text colour. `blocks.pict(sport)` renders one.
+- While the mock analysis runs, `blocks.flight` shows an arrow crossing a range to the target; its CSS animation lasts `STEP_PAUSE_S × ANALYSIS_STEPS`, so it lands as the last step ends. It stands still under `prefers-reduced-motion`.
 
 ### Keys
 
@@ -73,7 +76,7 @@ Keys styled by CSS: `view` (tab bar), `read_back` (the "What we read" expander),
 
 ### Gotchas
 
-- **Never put a less-than sign in `ui/theme.css`, not even in a comment.** `st.html` sanitizes with DOMPurify (SAFE_FOR_XML) and silently drops the whole `style` element. There is no error; the page just loses its styles.
+- **Never put a less-than sign in `ui/theme.css` or in generated CSS such as `ui/pictograms.py`, not even in a comment.** Inline SVG in CSS must be URL-encoded (`%3C`). `st.html` sanitizes with DOMPurify (SAFE_FOR_XML) and silently drops the whole `style` element. There is no error; the page just loses its styles.
 - **`st.html` strips SVG** (it uses the HTML-only sanitizer profile), so plans are shown with `st.image`. Inside an image the SVG can't load the self-hosted web font, so plan lettering uses Proxima Nova only where it is installed, otherwise Arial/Helvetica.
 - **Restart the dev server after editing imported modules.** A running server may keep old versions of edited Python modules such as `ui/blocks.py` or `utils/plans.py`. `ui/theme.css` is re-read on every run, so CSS changes show up without a restart.
 - **Keep the keys above stable**, or update the tests and `ui/theme.css` with them.
