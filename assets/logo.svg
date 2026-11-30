@@ -2,5 +2,5 @@
   <rect x="0" y="0" width="32" height="32" fill="#14453D"/>
   <circle cx="16" cy="16" r="9" fill="none" stroke="#43C59E" stroke-width="2"/>
   <circle cx="16" cy="16" r="3" fill="#43C59E"/>
-  <text x="42" y="22" font-family="'Schibsted Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#040F0F">Center P <tspan fill="#3D7068">Match</tspan></text>
+  <text x="42" y="22" font-family="'Proxima Nova', proxima-nova, Arial, Helvetica, sans-serif" font-size="17" font-weight="600" fill="#040F0F">Center P <tspan fill="#3D7068">Match</tspan></text>
 </svg>

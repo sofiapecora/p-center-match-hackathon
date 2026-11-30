@@ -23,7 +23,7 @@ Replace `mock_match` with a call to the real matching service later. The pages o
 
 A "drawing set" look, after Vignelli and Swiss design:
 
-- One typeface, Schibsted Grotesk (from Google Fonts), for text, headings and code. No monospace.
+- One typeface, Proxima Nova, as on rf.se, for text, headings and code, with rf.se's fallbacks (`proxima-nova, Arial, Helvetica, sans-serif`). No monospace. The font is commercial: the files in `static/fonts/proxima-nova/` (weights 400, 500, 700) come from rf.se and are used with the sports confederation's agreement for this hackathon. Don't publish them (for example by making this repo public) without checking the licence. They're served through Streamlit's static file serving (`[server] enableStaticServing` and `[[theme.fontFaces]]` in `.streamlit/config.toml`). There is no 600 weight, so semibold text renders bold.
 - Hierarchy by size and weight. No decorative numbering.
 - Square corners, no shadows. 1px rules instead of cards: ink for structure, hairline between rows.
 - Figures use tabular numerals. The theme is locked to light.
@@ -74,6 +74,6 @@ Keys styled by CSS: `view` (tab bar), `read_back` (the "What we read" expander),
 ### Gotchas
 
 - **Never put a less-than sign in `ui/theme.css`, not even in a comment.** `st.html` sanitizes with DOMPurify (SAFE_FOR_XML) and silently drops the whole `style` element. There is no error; the page just loses its styles.
-- **`st.html` strips SVG** (it uses the HTML-only sanitizer profile), so plans are shown with `st.image`. Inside an image the SVG can't load web fonts, so plan lettering uses Helvetica/Arial instead of Schibsted Grotesk.
+- **`st.html` strips SVG** (it uses the HTML-only sanitizer profile), so plans are shown with `st.image`. Inside an image the SVG can't load the self-hosted web font, so plan lettering uses Proxima Nova only where it is installed, otherwise Arial/Helvetica.
 - **Restart the dev server after editing imported modules.** A running server may keep old versions of edited Python modules such as `ui/blocks.py` or `utils/plans.py`. `ui/theme.css` is re-read on every run, so CSS changes show up without a restart.
 - **Keep the keys above stable**, or update the tests and `ui/theme.css` with them.

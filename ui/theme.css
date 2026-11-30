@@ -20,7 +20,7 @@
   --cpm-mint: #43C59E;
   --cpm-paper: #F7F4F3;
   --cpm-hair: #C9D3D0;
-  --cpm-sans: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --cpm-sans: proxima-nova, Arial, Helvetica, sans-serif;
 }
 
 /* st.html indents every list; these lists bring their own layout. */

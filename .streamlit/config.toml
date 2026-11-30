@@ -5,6 +5,10 @@
 [client]
 toolbarMode = "minimal"
 
+[server]
+# Serves static/ at app/static/, for the self-hosted fonts.
+enableStaticServing = true
+
 [theme]
 # Palette: https://coolors.co/43c59e-f7f4f3-3d7068-14453d-040f0f
 #   mint  #43C59E  the one accent: active sheet bar, "fits" mark, first sport in plans
@@ -24,10 +28,13 @@ showWidgetBorder = true
 baseRadius = "none"
 buttonRadius = "none"
 paddingTop = "2rem"
-font = "'Schibsted Grotesk':https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap"
-headingFont = "'Schibsted Grotesk':https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap"
-# Code text uses the same grotesk: the app has no monospaced type.
-codeFont = "'Schibsted Grotesk':https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap"
+# Proxima Nova, as on rf.se (Riksidrottsförbundet). Self-hosted from
+# static/fonts/proxima-nova/ (see [[theme.fontFaces]] below), with rf.se's
+# own fallbacks.
+font = "proxima-nova, Arial, Helvetica, sans-serif"
+headingFont = "proxima-nova, Arial, Helvetica, sans-serif"
+# Code text uses the same typeface: the app has no monospaced type.
+codeFont = "proxima-nova, Arial, Helvetica, sans-serif"
 baseFontSize = 16
 headingFontWeights = [700, 700, 700, 600, 600, 600]
 greenColor = "#43C59E"
@@ -36,3 +43,20 @@ greenTextColor = "#14453D"
 grayColor = "#3D7068"
 dataframeHeaderBackgroundColor = "#F7F4F3"
 dataframeBorderColor = "#C9D3D0"
+
+# Proxima Nova files from rf.se, used with the sports confederation's agreement
+# for this hackathon. 600 isn't available, so semibold text renders bold.
+[[theme.fontFaces]]
+family = "proxima-nova"
+url = "app/static/fonts/proxima-nova/ProximaNovaRegular.woff"
+weight = 400
+
+[[theme.fontFaces]]
+family = "proxima-nova"
+url = "app/static/fonts/proxima-nova/ProximaNovaMedium.woff"
+weight = 500
+
+[[theme.fontFaces]]
+family = "proxima-nova"
+url = "app/static/fonts/proxima-nova/ProximaNovaBold.woff"
+weight = 700

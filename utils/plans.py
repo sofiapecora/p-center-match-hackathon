@@ -3,8 +3,8 @@
 One SVG user unit is one metre, so zones from `utils.matching` are drawn
 without conversion. `render_plan` returns an SVG string for `st.image`.
 (`st.html` can't show it: its sanitizer strips SVG.) Because the SVG is shown
-as an image, it can't load web fonts, so text uses Helvetica/Arial, the usual
-CAD lettering. Pattern IDs are still prefixed per plan, so plans stay valid if
+as an image, it can't load the app's self-hosted web font: text uses Proxima
+Nova only where it is installed, otherwise Arial/Helvetica. Pattern IDs are still prefixed per plan, so plans stay valid if
 they are ever inlined together.
 
 Two variants:
@@ -33,7 +33,7 @@ GRID = "#ADBFBB"  # teal 40 % in paper
 HATCH = "#BFCDCA"  # teal 30 % in paper
 SHEET = "#F7F4F3"  # paper, same as the page ground
 FLOOR = "#FFFFFF"
-FONT = "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif"
+FONT = "'Proxima Nova', proxima-nova, Arial, Helvetica, 'Liberation Sans', sans-serif"
 
 
 @dataclass(frozen=True)
@@ -163,7 +163,7 @@ class _Svg:
             f'text-anchor="{anchor}" font-weight="{weight}"{extra}>{escape(content)}</text>'
         )
         if bg:
-            # Generous estimate: Helvetica/Arial average under 0.6 em per character.
+            # Generous estimate: these sans fonts average under 0.6 em per character.
             width = len(content) * (size * 0.6 + spacing) + 0.3
             left = {"start": x - 0.15, "middle": x - width / 2, "end": x - width + 0.15}[anchor]
             box = (

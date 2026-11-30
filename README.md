@@ -87,6 +87,7 @@ utils/chat_service.py   Empty placeholder
 utils/data_store.py     Empty placeholder
 utils/config.py         Empty placeholder
 assets/logo.svg         Placeholder logo (Center P has no official one yet)
+static/fonts/           Proxima Nova web font (from rf.se, hackathon use only)
 .streamlit/config.toml  Theme: colours, font, corners
 tests/                  pytest tests
 docs/                   Documentation

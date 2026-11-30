@@ -13,7 +13,7 @@ from html import escape
 
 from utils.matching import Check, Fact, Match, Question, Site
 
-THOUSANDS = "\u00a0"  # no-break space, Swedish style: 1 824 m² (a narrow one vanishes in this font)
+THOUSANDS = "\u00a0"  # no-break space, Swedish style: 1 824 m² (a narrow one nearly vanishes in some fonts)
 
 
 def num(value: float) -> str:
