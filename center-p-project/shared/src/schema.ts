@@ -8,6 +8,7 @@ export const zoneSchema = z.object({
   id: z.string().min(1).max(40), name: z.string().min(1).max(120),
   kind: z.enum(["hall", "room", "outdoor_area", "existing_hall"]),
   L: dim, W: dim, ceiling: z.number().positive().max(100).nullish(), area_m2: z.number().positive().max(5_000_000).nullish(),
+  outline: z.array(z.tuple([z.number().min(0).max(2000), z.number().min(0).max(2000)])).min(3).max(64).nullish(),
   setting: z.enum(["indoor", "outdoor", "unknown"]),
   surface: z.string().max(300).optional(), water: z.boolean().nullish(),
   stand_sides: z.union([z.literal(0), z.literal(1), z.literal(2)]),

@@ -54,6 +54,8 @@ export type ZoneKind = "hall" | "room" | "outdoor_area" | "existing_hall";
 export interface Zone {
   id: string; name: string; kind: ZoneKind;
   L?: number | null; W?: number | null; ceiling?: number | null; area_m2?: number | null;
+  /** Corner points in metres for a non-rectangular space (see shape.ts). L and W are then its bounding box. */
+  outline?: [number, number][] | null;
   setting: "indoor" | "outdoor" | "unknown";
   surface?: string; water?: boolean | null;
   stand_sides: 0 | 1 | 2; stands?: string; obstacles?: string;

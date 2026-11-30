@@ -6,7 +6,7 @@ import { applyJudgements } from "./judge.ts";
 import { sportOrder, variantOf, type Ctx } from "./context.ts";
 
 const UNKNOWN_WHEN_UNCONFIRMED: Partial<Record<keyof Zone, unknown>> = {
-  L: null, W: null, ceiling: null, area_m2: null, setting: "unknown", water: null, surface: undefined, obstacles: undefined, stands: undefined, stand_sides: 0,
+  L: null, W: null, outline: null, ceiling: null, area_m2: null, setting: "unknown", water: null, surface: undefined, obstacles: undefined, stands: undefined, stand_sides: 0,
 };
 
 /** Unconfirmed extracted values never drive a verdict: they are treated as unknown. */

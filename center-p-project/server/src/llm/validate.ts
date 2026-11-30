@@ -1,4 +1,4 @@
-import { VERDICT_LABEL, variantOf, type EngineData, type EngineResult, type ExplainResult, type SiteCard, type TrimmedRecord } from "../../../shared/src/index.ts";
+import { VERDICT_LABEL, variantOf, zoneArea, type EngineData, type EngineResult, type ExplainResult, type SiteCard, type TrimmedRecord } from "../../../shared/src/index.ts";
 
 export interface ValidationContext { data: EngineData; engine: EngineResult; site: SiteCard; records: TrimmedRecord[] }
 
@@ -39,7 +39,11 @@ export function makeChecker(ctx: ValidationContext) {
   // Uncited statements may describe the layout: footprints, hall areas and small counts.
   const layoutNumbers = new Set<number>(siteNumbers);
   for (const code of ctx.engine.sportOrder) numbersOf([variantOf({ data: ctx.data, options: ctx.engine.options }, code).rect_m, variantOf({ data: ctx.data, options: ctx.engine.options }, code).name], layoutNumbers);
-  for (const z of ctx.engine.zones) if (z.L && z.W) layoutNumbers.add(Math.round(z.L * z.W));
+  for (const z of ctx.engine.zones) {
+    if (z.L && z.W) layoutNumbers.add(Math.round(z.L * z.W));
+    const area = zoneArea(z); // an outline's floor area differs from its bounding box
+    if (area) layoutNumbers.add(Math.round(area));
+  }
   for (let n = 0; n <= 7; n++) layoutNumbers.add(n);
 
   /** Checks one statement. `listed` are the ids given beside the text. */
