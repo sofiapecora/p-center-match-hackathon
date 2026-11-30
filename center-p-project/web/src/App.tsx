@@ -42,6 +42,7 @@ export function App() {
   const [focus, setFocus] = useState("");
   const [selected, setSelected] = useState(0);
   const [record, setRecord] = useState<string | null>(null);
+  const [reasonsOpen, setReasonsOpen] = useState(false);
   const run = useRef(0);
 
   const boot = useCallback(() => {
@@ -152,8 +153,9 @@ export function App() {
     setOptions(next);
   };
   const focusSport = (code: string) => {
+    // The full requirement checks for a sport open in a side panel instead of a table at the bottom of the page.
     setFocus(code);
-    requestAnimationFrame(() => document.getElementById("reasons")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
+    setReasonsOpen(true);
   };
 
   const ask = async (question: string) => {
@@ -185,6 +187,15 @@ export function App() {
     card = setZoneField(site, patch.zoneId!, field, patch.value, { source: patch.source, confidence: "high", confirmed: true });
     analyse(card, { format: options.format, permanentAllowed: options.permanentAllowed });
   };
+
+  useEffect(() => {
+    if (!reasonsOpen || record) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setReasonsOpen(false);
+    const before = document.activeElement as HTMLElement | null;
+    document.getElementById("reasons-close")?.focus();
+    window.addEventListener("keydown", close);
+    return () => { window.removeEventListener("keydown", close); before?.focus(); };
+  }, [reasonsOpen, record]);
 
   useEffect(() => {
     if (!record) return;
@@ -252,7 +263,6 @@ export function App() {
               <Questions explanation={explain.done?.result ?? null} site={site} chat={chat} canAsk={!!health?.hasKey && !demo}
                 askNote={demo ? "Follow-up questions are off in demo mode. Use the controls in 02 to see the checks run again." : "Follow-up questions need an API key on the server. The controls in 02 still re-run the checks."}
                 onAsk={ask} onPatch={applyPatch} onDismiss={(p) => setChat((c) => ({ ...c, patches: c.patches.filter((x) => x !== p) }))} />
-              <Reasons result={result} focus={focus} />
             </>
           ) : (
             <>
@@ -273,15 +283,26 @@ export function App() {
               <Cell n="03" title="Ledger" className="c-ledger"><Waiting /></Cell>
               <Cell n="04" title="Suggestions" className="c-sugg"><Waiting /></Cell>
               <Cell n="05" title="Find out next / ask" className="c-ask"><Waiting /></Cell>
-              <Cell n="06" title="Reasons" className="c-reasons"><Waiting /></Cell>
             </>
           )}
         </main>
         <footer className="footer">
           <p>{FOOTER}</p>
-          <p>All requirement values are preliminary unless a record says federation_verified. The sharing table and some footprints are team estimates. Shooting ceiling, lighting and ventilation numbers and the indoor Ultimate ceiling are missing from the data. Floor fitting covers rectangular indoor halls only: no columns, doors, irregular rooms or outdoor layouts. Floor-plan reading depends on printed dimensions: check every value read from a file, especially those flagged as low confidence, and edit it in 01.</p>
+          <details>
+            <summary>Limits of this screening</summary>
+            <p>All requirement values are preliminary unless a record says federation_verified. The sharing table and some footprints are team estimates. Shooting ceiling, lighting and ventilation numbers and the indoor Ultimate ceiling are missing from the data. Floor fitting covers rectangular indoor halls only: no columns, doors, irregular rooms or outdoor layouts. Floor-plan reading depends on printed dimensions: check every value read from a file, especially those flagged as low confidence, and edit it in 01.</p>
+          </details>
         </footer>
       </div>
+      {reasonsOpen && result && phase === "results" && (
+        <>
+          <div className="scrim" onClick={() => setReasonsOpen(false)} />
+          <aside className="drawer drawer-wide drawer-reasons" role="dialog" aria-modal="true" aria-label={`Reasons: ${data.sports[focus]?.name ?? focus}`}>
+            <div className="row" style={{ justifyContent: "flex-end" }}><button type="button" id="reasons-close" onClick={() => setReasonsOpen(false)}>Close</button></div>
+            <Reasons result={result} focus={focus} />
+          </aside>
+        </>
+      )}
       {shownRecord && (
         <>
           <div className="scrim" onClick={() => setRecord(null)} />

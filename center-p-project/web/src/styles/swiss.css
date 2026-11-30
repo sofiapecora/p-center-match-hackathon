@@ -229,3 +229,18 @@ details.sd-more[open] > summary { margin-bottom: 4px; }
 .shape-canvas .corner.sel { fill: var(--mint); }
 .shape-canvas .mid { fill: var(--ink-2); opacity: 0.55; cursor: copy; }
 .shape-canvas .mid:hover { opacity: 1; fill: var(--pine); }
+
+/* ---------- Shorter page ---------- */
+
+.stage { height: clamp(380px, 56vh, 600px); }
+details.slab-section > summary { font: 600 14px var(--sans); color: var(--slab-ink); min-height: 32px; display: flex; align-items: center; }
+details.slab-section.try[open] > summary { margin-bottom: 8px; }
+details.slab-section.try > :not(summary) + :not(summary) { margin-top: 10px; }
+.sugg-lists { display: grid; gap: 10px; margin-top: 12px; }
+.sugg-lists .tabs button { font-size: 13px; min-height: 36px; padding: 6px 12px; }
+.sugg-lists ul { margin: 0; }
+.drawer-reasons { width: min(980px, 100%); }
+.drawer-reasons .cell { border-top: 0; }
+.footer details summary { font: 500 12px var(--sans); color: var(--pine); }
+.footer details p { margin-top: 6px; }
+.sugg-lists .sd-edit { justify-self: start; }

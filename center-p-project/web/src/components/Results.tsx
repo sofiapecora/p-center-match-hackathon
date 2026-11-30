@@ -1,6 +1,6 @@
 /* Cells 03 to 06: ledger, suggestions, questions and follow-up, reasons. */
-import { useState } from "react";
-import { VERDICT_LABEL, assess, makeContext, pairOf, variantOf, type EngineResult, type ExplainResult, type SitePatch, type SiteCard } from "@cpm/shared";
+import { useState, type ReactNode } from "react";
+import { VERDICT_LABEL, assess, makeContext, pairOf, variantOf, type EngineResult, type ExplainResult, type SitePatch, type SiteCard, type Suggestion } from "@cpm/shared";
 import type { ExplainDone } from "../api.ts";
 import { Cell, Cited, Flight, Rid, Stamp, Swatch, useData } from "./common.tsx";
 
@@ -67,19 +67,37 @@ export function Suggestions({ result, explain, selected, onSelect, onShow, onRew
               {s.sports.map((c) => result.perSport[c] && <span key={c}><span className="mono small">{c} </span><Stamp verdict={result.perSport[c]!.verdict} /></span>)}
               <button type="button" onClick={() => onShow(s.sports)}>Show on model</button>
             </div>
-            <p className="small mono">Confidence: {s.confidence}. Requirement values are preliminary.{candidate?.conditionalPairs ? ` ${candidate.conditionalPairs} pairing(s) still to verify.` : ""}</p>
-            <h4>Why it might fit</h4>
-            <ul className="cited">{s.why_fits.map((x, i) => <li key={i}><Cited text={x.text} ids={x.record_ids} /></li>)}</ul>
-            <h4>Missing information and conflicts</h4>
-            <ul className="cited">{s.conflicts_and_missing.map((x, i) => <li key={i}><Cited text={x.text} ids={x.record_ids} /></li>)}</ul>
-            <h4>What to verify, and who to ask</h4>
-            <ul className="cited">{s.verify.map((x, i) => <li key={i}><Cited text={x.text} ids={x.record_ids} /> <span className="mono small">Ask: {x.ask}</span></li>)}</ul>
-            <h4>Schedule</h4>
-            <p><Cited text={s.schedule_note} /></p>
+            <p className="small dim">Confidence: {s.confidence}. Requirement values are preliminary.{candidate?.conditionalPairs ? ` ${candidate.conditionalPairs} pairing(s) still to verify.` : ""}</p>
+            <SuggestionLists key={s.sports.join("+")} s={s} />
+            {s.schedule_note && <p className="small"><strong>Schedule.</strong> <Cited text={s.schedule_note} /></p>}
           </article>
         )}
       </div>
     </Cell>
+  );
+}
+
+const SHORT = 3;
+type ListKey = "why" | "missing" | "verify";
+
+/** The three lists of a suggestion as tabs, each showing its first few points until "Show all". */
+function SuggestionLists({ s }: { s: Suggestion }) {
+  const [tab, setTab] = useState<ListKey>("why");
+  const [all, setAll] = useState(false);
+  const lists: Record<ListKey, { label: string; items: ReactNode[] }> = {
+    why: { label: "Why it might fit", items: s.why_fits.map((x, i) => <li key={i}><Cited text={x.text} ids={x.record_ids} /></li>) },
+    missing: { label: "Missing and conflicts", items: s.conflicts_and_missing.map((x, i) => <li key={i}><Cited text={x.text} ids={x.record_ids} /></li>) },
+    verify: { label: "What to verify, who to ask", items: s.verify.map((x, i) => <li key={i}><Cited text={x.text} ids={x.record_ids} /> <span className="small dim">Ask: {x.ask}</span></li>) },
+  };
+  const shown = lists[tab].items;
+  return (
+    <div className="sugg-lists">
+      <div className="tabs" role="group" aria-label="Details of this suggestion">
+        {(Object.keys(lists) as ListKey[]).map((k) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => { setTab(k); setAll(false); }}>{lists[k].label} ({lists[k].items.length})</button>)}
+      </div>
+      {shown.length ? <ul className="cited">{all ? shown : shown.slice(0, SHORT)}</ul> : <p className="small dim">Nothing here.</p>}
+      {shown.length > SHORT && <button type="button" className="sd-edit" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${shown.length}`}</button>}
+    </div>
   );
 }
 
@@ -132,7 +150,7 @@ export function Reasons({ result, focus }: { result: EngineResult; focus: string
   const judged = (result.judgements ?? []).filter((j) => j.recordId.startsWith(`${code}-`) && j.status !== "not_applicable");
   const record = (id: string) => data.records.find((r) => r.id === id)!;
   return (
-    <Cell n="06" title={`Reasons: ${data.sports[code]!.name}`} className="c-reasons" id="reasons">
+    <Cell title={`Reasons: ${data.sports[code]!.name}`} className="c-reasons" id="reasons">
       <div className="cell-body">
         <p><Swatch code={code} /><strong>{variant.name}.</strong> {variant.how} {variant.basis.map((id) => <Rid key={id} id={id} />)}{variant.derived && <span className="tag">footprint is a team estimate</span>}</p>
         {result.zones.map((z) => {

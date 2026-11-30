@@ -56,6 +56,7 @@ for (const width of [1300, 400]) {
     await page.getByRole("button", { name: "Mon and Wed evenings" }).click();
 
     // Lower Hall A, where casting is fitted, to 6 m: the casting marker turns red.
+    await page.locator("details.try").evaluate((d) => { (d as HTMLDetailsElement).open = true; }); // what-if controls sit behind "Try changes"
     await page.getByLabel("Change a site value (what-if)").selectOption("A.ceiling");
     await page.waitForTimeout(500);
     const before = (await canvasStats(page)).alert;
@@ -79,6 +80,7 @@ for (const width of [1300, 400]) {
     await expect(page.getByTestId("stage3d")).toBeVisible();
 
     // Permission switch changes the verdicts.
+    await page.locator("details.try").evaluate((d) => { (d as HTMLDetailsElement).open = true; }); // what-if controls sit behind "Try changes"
     await page.getByRole("group", { name: "Permanent installations allowed (what-if)" }).getByRole("button", { name: "Yes" }).click();
     expect(await verdict(page, "PB")).toBe("WI");
 

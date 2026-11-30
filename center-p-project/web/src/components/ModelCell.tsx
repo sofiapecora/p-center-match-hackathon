@@ -111,7 +111,8 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
           <p className="sr-only">{label}</p>
         </>
       )}
-      <div className="slab-section">
+      <details className="slab-section try" open={dirty}>
+        <summary>Try changes: ceiling, size, permanent installations, formats</summary>
         {active && (
           <>
             <label className="field">Change a site value (what-if)
@@ -140,8 +141,8 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
             </label>
           ))}
         </div>
-        {dirty && <div className="tabs"><button type="button" onClick={onReset}>Reset to confirmed values</button></div>}
-      </div>
+      </details>
+      {dirty && <div className="slab-section"><div className="row"><span className="tag">what-if values shown</span><div className="tabs"><button type="button" onClick={onReset}>Reset to confirmed values</button></div></div></div>}
       {result.fitting && (
         <div className="slab-section small">
           {result.plan.halls.map((h) => {
@@ -150,12 +151,12 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
             return <div key={z.id}><span className="mono">{z.name}: {Math.round(used)} of {Math.round(total)} m² used</span><div className="meter"><i style={{ width: `${Math.min(100, (100 * used) / total)}%` }} /></div></div>;
           })}
           {result.plan.unplaced.length > 0 && <p>Not placed: {result.plan.unplaced.map(([c, why]) => `${name(c)} (${why})`).join("; ")}.</p>}
-          <p>Dashed floor outline: the space a sport needs. See-through equipment: a fixed installation that depends on the owner's permission. Record sizes are used for billiard tables, lamp height, shooter width, minigolf lanes and boule pistes. Arrows, casting arcs, minigolf obstacles, people, the 18 m archery distance and ball sizes are illustrative. A red line or arc is above the ceiling.</p>
         </div>
       )}
       {result.fitting && (
         <details className="slab-section">
-          <summary>Weekly use (table)</summary>
+          <summary>Legend and weekly use</summary>
+          <p className="small">Dashed floor outline: the space a sport needs. See-through equipment: a fixed installation that depends on the owner's permission. Record sizes are used for billiard tables, lamp height, shooter width, minigolf lanes and boule pistes. Arrows, casting arcs, minigolf obstacles, people, the 18 m archery distance and ball sizes are illustrative. A red line or arc is above the ceiling.</p>
           <div className="table-wrap" style={{ color: "var(--ink)", background: "var(--paper-3)" }}>
             <table>
               <thead><tr><th>Hall</th>{slotNames.map((n) => <th key={n}>{n}</th>)}</tr></thead>
