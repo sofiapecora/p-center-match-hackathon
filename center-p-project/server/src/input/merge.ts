@@ -1,4 +1,4 @@
-import type { Confidence, DraftField, ExtractionDraft, FieldConflict, SiteCard, Zone } from "../../../shared/src/index.ts";
+import { normalizeOutline, polygonArea, type Confidence, type DraftField, type ExtractionDraft, type FieldConflict, type Pt, type SiteCard, type Zone } from "../../../shared/src/index.ts";
 
 export interface DraftPart {
   draft: ExtractionDraft;
@@ -12,9 +12,18 @@ export interface DraftPart {
 const CONFIDENCE: Record<Confidence, number> = { high: 3, medium: 2, low: 1 };
 const NUMERIC = new Set<DraftField>(["L", "W", "ceiling", "area_m2"]);
 
-export function parseValue(field: DraftField, raw: string): number | string | boolean | null {
+/** "0,0; 40,0; 40,10; ..." -> corner points in metres, moved to start at 0,0. Null unless it is a real polygon. */
+export function parseOutline(raw: string): Pt[] | null {
+  const pts = raw.split(/[;\n]+/).map((p) => p.match(/-?\d+(?:\.\d+)?/g)?.map(Number)).filter((p): p is number[] => !!p && p.length >= 2).map((p) => [p[0]!, p[1]!] as Pt);
+  if (pts.length < 3 || pts.length > 64 || pts.some(([x, y]) => Math.abs(x) > 2000 || Math.abs(y) > 2000)) return null;
+  const n = normalizeOutline(pts);
+  return polygonArea(n.outline) > 0 ? n.outline : null;
+}
+
+export function parseValue(field: DraftField, raw: string): number | string | boolean | Pt[] | null {
   const text = raw.trim();
   if (!text || /^(unknown|null|n\/a|\?)$/i.test(text)) return null;
+  if (field === "outline") return parseOutline(text);
   if (NUMERIC.has(field)) {
     const m = /\d+(?:\.\d+)?/.exec(text.replace(/(\d)[    ](?=\d{3}\b)/g, "$1").replace(/(\d),(\d)/g, "$1.$2"));
     const n = m ? Number(m[0]) : NaN;
@@ -30,7 +39,7 @@ const squash = (s: string) => s.replace(/(\w)-\s*\n\s*(\w)/g, "$1$2").replace(/[
 /** The same check the team's Python ingestion used: a quote must really be on its page. */
 export const quoteOnPage = (quote: string, pageText: string) => !!quote.trim() && squash(pageText).includes(squash(quote));
 
-interface Candidate { value: number | string | boolean; confidence: Confidence; source: string; quote?: string }
+interface Candidate { value: number | string | boolean | Pt[]; confidence: Confidence; source: string; quote?: string }
 
 const zoneKey = (name: string) => name.toLowerCase().replace(/[^a-zåäö0-9]+/g, "");
 
@@ -80,7 +89,7 @@ export function mergeDrafts(parts: DraftPart[], base: SiteCard["project"]): Site
       const best = list[0]!;
       const rivals = list.filter((c) => c.confidence !== "low");
       const different = new Set(rivals.map((c) => String(c.value).toLowerCase()));
-      const textual = field === "surface" || field === "stands" || field === "obstacles";
+      const textual = field === "surface" || field === "stands" || field === "obstacles" || field === "outline";
       if (different.size > 1 && !textual) {
         // Two trustworthy sources disagree: leave the field empty for the user to choose.
         conflicts.push({ field: `${zone.id}.${field}`, candidates: [...new Map(rivals.map((c) => [String(c.value), { value: String(c.value), source: c.source }])).values()] });
@@ -89,6 +98,12 @@ export function mergeDrafts(parts: DraftPart[], base: SiteCard["project"]): Site
       }
       (zone as unknown as Record<string, unknown>)[field] = best.value;
       zone.field_provenance![field] = { source: best.source, confidence: best.confidence, confirmed: false, evidence_quote: best.quote };
+    }
+    // An outline also gives the outer length and width when the sources did not state them.
+    if (zone.outline) {
+      const n = normalizeOutline(zone.outline);
+      const p = zone.field_provenance!.outline!;
+      for (const [k, v] of [["L", n.L], ["W", n.W]] as const) if (zone[k] == null) { zone[k] = v; zone.field_provenance![k] = { ...p, source: `${p.source} (from the outline)` }; }
     }
     return zone;
   });

@@ -84,7 +84,14 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
     <Cell n="02" title="Model" className="c-model slab" aside={result.fitting ? <Segmented label="View" value={view} onChange={(v) => { stopTour(); onView(v); }} options={[["3d", "3D"], ["plan", "2D plan"]]} /> : undefined}>
       {!result.fitting ? (
         <div className="cell-body">
-          <p><strong>No floor fitting for this site.</strong> Fitting works for rectangular indoor halls with a known length and width. The verdicts, reasons and suggestions below still apply.</p>
+          {result.zones.every((z) => z.setting === "outdoor" || z.kind === "outdoor_area") ? (
+            <p><strong>No floor fitting for this site.</strong> Outdoor areas are checked against the requirements, but not laid out. The verdicts, reasons and suggestions below still apply.</p>
+          ) : (
+            <>
+              <p><strong>No floor to fit sports on yet.</strong> The size of the space is not known. Draw its shape (any shape, not only rectangles) or type its length and width in 01 Input, and the model appears here.</p>
+              <button type="button" className="primary" onClick={() => window.dispatchEvent(new CustomEvent("cpm:draw-shape", { detail: result.zones.find((z) => z.setting !== "outdoor" && z.kind !== "outdoor_area")?.id }))}>Draw the shape</button>
+            </>
+          )}
         </div>
       ) : (
         <>

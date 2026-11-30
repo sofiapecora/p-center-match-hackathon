@@ -56,7 +56,7 @@ export const judgementSchema = z.object({
 });
 
 /** Values come back as strings so that one flat shape covers every field; merge.ts parses them. */
-export const DRAFT_FIELDS = ["L", "W", "ceiling", "area_m2", "setting", "surface", "water", "stand_sides", "stands", "obstacles"] as const;
+export const DRAFT_FIELDS = ["L", "W", "ceiling", "area_m2", "outline", "setting", "surface", "water", "stand_sides", "stands", "obstacles"] as const;
 export type DraftField = (typeof DRAFT_FIELDS)[number];
 export const draftSchema = z.object({
   project_name: z.string().nullable(),

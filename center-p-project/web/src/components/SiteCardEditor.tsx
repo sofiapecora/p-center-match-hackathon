@@ -3,7 +3,7 @@
  * There is no separate confirm step: values read from files are used as read, and anything
  * the reader was unsure about is flagged beside the value so the user can fix it in place.
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { describeOutline, emptyZone, normalizeOutline, outlineOf, parseLocation, zoneArea, type Provenance, type Pt, type SiteCard, type Zone } from "@cpm/shared";
 import { PROJECT_TYPES } from "./InputRail.tsx";
 import { ShapeEditor } from "./ShapeEditor.tsx";
@@ -119,6 +119,12 @@ function summary(z: Zone): string {
 /** All site data, compact: a summary per space, the main values, the rest behind "More details". */
 export function SiteData({ card, onChange }: { card: SiteCard; onChange(card: SiteCard, field: string): void }) {
   const [shapeFor, setShapeFor] = useState<string | null>(null);
+  // The model panel asks for the shape tool when a site has no size yet.
+  useEffect(() => {
+    const open = (e: Event) => { const id = (e as CustomEvent<string | undefined>).detail; if (id) setShapeFor(id); };
+    window.addEventListener("cpm:draw-shape", open);
+    return () => window.removeEventListener("cpm:draw-shape", open);
+  }, []);
   const project = (patch: Partial<SiteCard["project"]>, field: string) => onChange({ ...card, project: { ...card.project, ...patch } }, field);
   const zone = (id: string, patch: Partial<Zone>, field: string) => onChange({ ...card, zones: card.zones.map((z) => (z.id === id ? { ...z, ...patch } : z)) }, field);
   const addZone = () => {
@@ -186,7 +192,9 @@ export function SiteData({ card, onChange }: { card: SiteCard; onChange(card: Si
             <p className="sd-sub">{summary(z)}</p>
             <ul className="sd-list">
               <Row label="Shape" value={o ? (o.length === 4 ? "Rectangle (drawn)" : describeOutline(o).replace(/^./, (c) => c.toUpperCase())) : "Rectangle"} raw="" kind="text"
-                aria={`${z.name} shape`} title="Draw the floor outline for a space that is not a rectangle" onEdit={() => setShapeFor(z.id)} onSave={() => undefined} />
+                aria={`${z.name} shape`} title={z.field_provenance?.outline ? sourceText(z.field_provenance.outline) : "Draw the floor outline for a space that is not a rectangle"}
+                note={z.field_provenance?.outline && z.field_provenance.outline.confidence !== "high" ? <Source p={z.field_provenance.outline} /> : undefined}
+                onEdit={() => setShapeFor(z.id)} onSave={() => undefined} />
               {FIELDS.filter((f) => MAIN.includes(f.key)).map((f) => fieldRow(z, f))}
               {promoted.map((f) => fieldRow(z, f))}
             </ul>

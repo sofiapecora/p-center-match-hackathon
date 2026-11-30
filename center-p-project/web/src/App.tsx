@@ -290,7 +290,7 @@ export function App() {
           <p>{FOOTER}</p>
           <details>
             <summary>Limits of this screening</summary>
-            <p>All requirement values are preliminary unless a record says federation_verified. The sharing table and some footprints are team estimates. Shooting ceiling, lighting and ventilation numbers and the indoor Ultimate ceiling are missing from the data. Floor fitting covers rectangular indoor halls only: no columns, doors, irregular rooms or outdoor layouts. Floor-plan reading depends on printed dimensions: check every value read from a file, especially those flagged as low confidence, and edit it in 01.</p>
+            <p>All requirement values are preliminary unless a record says federation_verified. The sharing table and some footprints are team estimates. Shooting ceiling, lighting and ventilation numbers and the indoor Ultimate ceiling are missing from the data. Floor fitting covers indoor spaces with a known length and width or a drawn outline, on a 0.5 m grid; columns, doors and outdoor layouts are not modelled. Floor-plan reading depends on printed dimensions: check every value read from a file, especially those flagged as low confidence, and edit it in 01.</p>
           </details>
         </footer>
       </div>

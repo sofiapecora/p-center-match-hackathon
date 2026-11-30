@@ -6,7 +6,8 @@ import { ASK_SYSTEM } from "./prompts.ts";
 import { caseText, retrieve, systemBlocks } from "./context.ts";
 import { validateAnswer } from "./validate.ts";
 
-const PATCH_FIELDS = [...DRAFT_FIELDS, "permanent_installations_allowed"] as const;
+// A drawn outline is edited in the shape tool, not proposed through chat.
+const PATCH_FIELDS = [...DRAFT_FIELDS.filter((f) => f !== "outline"), "permanent_installations_allowed"] as const;
 
 const patchTool = (zoneIds: string[]): Anthropic.Tool => ({
   name: "propose_site_patch",
