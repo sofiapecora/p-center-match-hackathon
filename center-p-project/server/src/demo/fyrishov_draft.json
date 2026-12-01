@@ -1,0 +1,38 @@
+{
+ "project_name": "Fyrishov, Uppsala: Hall A and Hall B",
+ "municipality": "Uppsala",
+ "zones": [
+  {
+   "name": "Hall B",
+   "kind": "hall",
+   "fields": [
+    { "field": "L", "value": "42", "unit": "m", "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "Hall B: 42x21 meter (882 kvm), sviktande sportgolv." },
+    { "field": "W", "value": "21", "unit": "m", "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "Hall B: 42x21 meter (882 kvm), sviktande sportgolv." },
+    { "field": "ceiling", "value": "9,9", "unit": "m", "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "Hall B: fri takhöjd 9,9 meter." },
+    { "field": "setting", "value": "indoor", "unit": null, "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": null },
+    { "field": "surface", "value": "sprung sports floor", "unit": null, "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "sviktande sportgolv" },
+    { "field": "stand_sides", "value": "1", "unit": null, "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "Hall B har läktare på ena långsidan." },
+    { "field": "stands", "value": "fixed stand along one long side, 330 seats (max 800 people)", "unit": null, "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "Fasta läktarplatser för 330 personer." },
+    { "field": "obstacles", "value": "none shown on the plan", "unit": null, "source": "estimated from drawing", "file": null, "page": 2, "confidence": "low", "evidence_quote": null }
+   ]
+  },
+  {
+   "name": "Hall A",
+   "kind": "hall",
+   "fields": [
+    { "field": "L", "value": "44", "unit": "m", "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "Hall A: 44x22 meter (968 kvm), sviktande sportgolv." },
+    { "field": "W", "value": "22", "unit": "m", "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "Hall A: 44x22 meter (968 kvm), sviktande sportgolv." },
+    { "field": "ceiling", "value": "9,6", "unit": "m", "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "Hall A: fri takhöjd 9,6 meter." },
+    { "field": "setting", "value": "indoor", "unit": null, "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": null },
+    { "field": "surface", "value": "sprung sports floor", "unit": null, "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "sviktande sportgolv" },
+    { "field": "stand_sides", "value": "2", "unit": null, "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "fasta läktare längs båda långsidorna" },
+    { "field": "stands", "value": "fixed stands along both long sides, 2,005 seats (max 3,500 people)", "unit": null, "source": "page 1", "file": null, "page": 1, "confidence": "high", "evidence_quote": "Fasta läktarplatser för 2 005 personer." },
+    { "field": "obstacles", "value": "none shown on the plan", "unit": null, "source": "estimated from drawing", "file": null, "page": 2, "confidence": "low", "evidence_quote": null }
+   ]
+  }
+ ],
+ "shared_support": ["4 public entrances by Hall A", "many toilets next to the halls, accessible toilet", "lifts incl. for wheelchair users", "café/serving can be arranged in all halls", "about 600 parking spaces", "loading dock by Hall A", "1 Gbit network, PA system"],
+ "conflicts": [],
+ "missing": ["exact position of columns or doors inside halls", "power outlet positions (the fact sheet refers to the drawing)", "permission for permanent installations", "free hours for new activities", "Hall C and D (can be combined with A and B)"],
+ "notes": ["Existing operational arena, not a vacant property.", "The plan prints a 3.4 m ceiling for Foajé C. It is not a hall value."]
+}

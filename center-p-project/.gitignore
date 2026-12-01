@@ -1,0 +1,13 @@
+node_modules/
+# Third-party documents and internal notes stay out of the repository.
+samples/*.pdf
+docs/handoff.md
+dist/
+.env
+.env.*
+!.env.example
+.cache/
+tests/screens/
+test-results/
+playwright-report/
+*.log

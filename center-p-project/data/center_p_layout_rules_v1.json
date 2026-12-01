@@ -1,0 +1,691 @@
+{
+ "_meta": {
+  "version": "v1",
+  "built": "2026-11-30",
+  "requirements_file": "center_p_requirements_v1.1.json",
+  "note": "Footprints marked derived=true contain team estimates. The overlap table is our reading of the federation pages, not federation-approved: show it as a hypothesis to verify.",
+  "relations": {
+   "side_by_side": "same room at the same time, separate areas",
+   "time_share": "same floor at different times (Center P form F2)",
+   "separate_rooms": "only support functions are shared (Center P form F1)"
+  }
+ },
+ "variants": {
+  "PB": [
+   {
+    "key": "PB-6",
+    "name": "6 pool tables (9-ft)",
+    "rect_m": [
+     15.5,
+     8.7
+    ],
+    "permanent": true,
+    "derived": true,
+    "how": "3 x 2 tables. Table outer size about 2.84 x 1.57 m (playing surface 2.54 x 1.27 m plus rails; rail width is our estimate). 2.0 m to walls, 1.5 m between tables.",
+    "checks": [
+     "PB-setting-001",
+     "PB-ceiling-001",
+     "PB-ceiling-002"
+    ],
+    "basis": [
+     "PB-table-001",
+     "PB-clearance-table-to-wall-001",
+     "PB-clearance-between-tables-001",
+     "PB-area-example-001"
+    ],
+    "floor_rule": "heavy_fixed",
+    "verify": [
+     {
+      "text": "Tables weigh 500-600 kg each: check floor load, especially on a sprung sports floor",
+      "ids": [
+       "PB-table-weight-001"
+      ]
+     },
+     {
+      "text": "Lighting 520-5000 lux over every table; windows must be coverable",
+      "ids": [
+       "PB-light-001",
+       "PB-window-covering-001"
+      ]
+     },
+     {
+      "text": "Carpet around the tables; guidance clearances vs real halls differ",
+      "ids": [
+       "PB-surface-001",
+       "PB-distance-example-001"
+      ]
+     }
+    ]
+   }
+  ],
+  "MG": [
+   {
+    "key": "MG-EB",
+    "name": "Europabana, 18 lanes",
+    "rect_m": [
+     25,
+     20
+    ],
+    "permanent": true,
+    "derived": true,
+    "how": "Records give about 500-1000 m2 for an 18-lane Europabana course. The 25 x 20 m shape (500 m2) is our assumption; the real layout can be any shape.",
+    "checks": [
+     "MG-area-001",
+     "MG-ceiling-001"
+    ],
+    "basis": [
+     "MG-lane-dimensions-001",
+     "MG-indoor-systems-001"
+    ],
+    "floor_rule": null,
+    "verify": [
+     {
+      "text": "Even, firm floor; at least 300 lux evenly over the lanes",
+      "ids": [
+       "MG-surface-001",
+       "MG-light-001"
+      ]
+     },
+     {
+      "text": "Acoustic damping and good ventilation indoors",
+      "ids": [
+       "MG-sound-001",
+       "MG-ventilation-001"
+      ]
+     }
+    ]
+   }
+  ],
+  "BO": [
+   {
+    "key": "BO-4",
+    "name": "4 competition pistes",
+    "rect_m": [
+     16,
+     15
+    ],
+    "permanent": true,
+    "derived": false,
+    "how": "Four 4 x 15 m pistes side by side. Minimum piste is 3 x 12 m.",
+    "checks": [
+     "BO-ceiling-001",
+     "BO-ceiling-002",
+     "BO-area-001",
+     "BO-area-002",
+     "BO-area-003"
+    ],
+    "basis": [
+     "BO-court-layout-001"
+    ],
+    "floor_rule": "needs_solid_floor",
+    "verify": [
+     {
+      "text": "Indoor gravel dries out and dusts: regular watering, low-dust gravel, ventilation",
+      "ids": [
+       "BO-ventilation-001",
+       "BO-surface-002"
+      ]
+     },
+     {
+      "text": "Glued surface cannot be cleared quickly, so the floor is lost to other sports (conflict C5)",
+      "ids": [
+       "BO-changeover-001",
+       "BO-sharing-note-001"
+      ]
+     }
+    ]
+   }
+  ],
+  "AR": [
+   {
+    "key": "AR-T",
+    "name": "Training, existing hall",
+    "rect_m": [
+     30,
+     15
+    ],
+    "permanent": false,
+    "derived": false,
+    "how": "Records: 30 x 15 m is enough for training in an existing sports hall.",
+    "checks": [
+     "AR-ceiling-001",
+     "AR-area-001"
+    ],
+    "basis": [
+     "AR-shooter-width-001"
+    ],
+    "floor_rule": null,
+    "verify": [
+     {
+      "text": "No columns in the sight line between shooting line and targets",
+      "ids": [
+       "AR-obstacles-001"
+      ]
+     },
+     {
+      "text": "Fixed shooting wall, or large locked storage for the butts (the main changeover cost)",
+      "ids": [
+       "AR-installations-001"
+      ]
+     },
+     {
+      "text": "Toilets incl. accessible WC, cloakroom, bow storage are required",
+      "ids": [
+       "AR-support-spaces-001"
+      ]
+     },
+     {
+      "text": "Hall size figures disagree between sources (conflict C1)",
+      "ids": [
+       "AR-area-005"
+      ]
+     }
+    ]
+   },
+   {
+    "key": "AR-C",
+    "name": "Competition, existing hall",
+    "rect_m": [
+     40,
+     20
+    ],
+    "permanent": false,
+    "derived": false,
+    "how": "Records: competition in an existing hall needs at least 40 x 20 m.",
+    "checks": [
+     "AR-ceiling-001",
+     "AR-area-002",
+     "AR-area-006"
+    ],
+    "basis": [
+     "AR-shooter-width-001"
+    ],
+    "floor_rule": null,
+    "verify": [
+     {
+      "text": "No columns in the sight line between shooting line and targets",
+      "ids": [
+       "AR-obstacles-001"
+      ]
+     },
+     {
+      "text": "Fixed shooting wall, or large locked storage for the butts",
+      "ids": [
+       "AR-installations-001"
+      ]
+     },
+     {
+      "text": "Toilets incl. accessible WC, cloakroom, bow storage are required",
+      "ids": [
+       "AR-support-spaces-001"
+      ]
+     }
+    ]
+   }
+  ],
+  "CA": [
+   {
+    "key": "CA-P",
+    "name": "Indoor precision casting",
+    "rect_m": [
+     40,
+     20
+    ],
+    "permanent": false,
+    "derived": false,
+    "how": "Records: indoor casting needs 40 x 20 m up to 100 x 20 m; ceiling 7-10 m is desirable.",
+    "checks": [
+     "CA-ceiling-001",
+     "CA-area-001"
+    ],
+    "basis": [
+     "CA-minimum-setup-001"
+    ],
+    "floor_rule": null,
+    "verify": [
+     {
+      "text": "No published area for precision events alone",
+      "ids": [
+       "CA-area-003"
+      ]
+     },
+     {
+      "text": "Season is unclear: indoor winter vs April-October (conflict C3)",
+      "ids": [
+       "CA-sharing-note-001"
+      ]
+     },
+     {
+      "text": "Accessible changing rooms, toilets and storage",
+      "ids": [
+       "CA-support-spaces-001"
+      ]
+     }
+    ]
+   },
+   {
+    "key": "CA-D",
+    "name": "Indoor distance casting",
+    "rect_m": [
+     40,
+     20
+    ],
+    "permanent": false,
+    "derived": false,
+    "how": "Distance casting indoors often needs a 10-11 m ceiling and far more length than 40 m (football or athletics halls). 40 x 20 m is only the indoor minimum.",
+    "checks": [
+     "CA-ceiling-002",
+     "CA-area-001"
+    ],
+    "basis": [
+     "CA-area-002"
+    ],
+    "floor_rule": null,
+    "verify": [
+     {
+      "text": "Length: a complete distance course is 100-120 x 60 m outdoors",
+      "ids": [
+       "CA-area-002"
+      ]
+     }
+    ]
+   }
+  ],
+  "FD": [
+   {
+    "key": "FD-U",
+    "name": "Indoor Ultimate (winter)",
+    "rect_m": [
+     40,
+     20
+    ],
+    "permanent": false,
+    "derived": true,
+    "how": "Records say 'a full-size handball court plus run-off'. 40 x 20 m is the standard handball court, our addition.",
+    "checks": [
+     "FD-area-002",
+     "FD-ceiling-001"
+    ],
+    "basis": [
+     "FD-field-dimensions-derived-001"
+    ],
+    "floor_rule": null,
+    "verify": [
+     {
+      "text": "Ceiling height for indoor Ultimate is not published: ask the federation",
+      "ids": [
+       "FD-ceiling-001"
+      ]
+     },
+     {
+      "text": "Disc golf is outdoor only and is not considered for an indoor site",
+      "ids": [
+       "FD-setting-001"
+      ]
+     }
+    ]
+   }
+  ],
+  "SH": [
+   {
+    "key": "SH-10",
+    "name": "10 m air range, 10 lanes",
+    "rect_m": [
+     15,
+     12
+    ],
+    "permanent": false,
+    "derived": true,
+    "how": "10 m from firing line to targets, about 4 m behind the line for passage, waiting and changing zones, about 1 m at the targets; about 1 m per lane plus aisles. Lane width and depth behind the line are our estimates.",
+    "checks": [
+     "SH-range-length-001",
+     "SH-ceiling-001"
+    ],
+    "basis": [
+     "SH-behind-firing-line-001",
+     "SH-temporary-ranges-001",
+     "SH-sports-hall-integration-001"
+    ],
+    "floor_rule": null,
+    "verify": [
+     {
+      "text": "Range must follow SäkB and is inspected by the police; not a public space",
+      "ids": [
+       "SH-safety-regulation-001",
+       "SH-access-001"
+      ]
+     },
+     {
+      "text": "Ceiling, lighting and ventilation numbers are in the Måttboken (missing)",
+      "ids": [
+       "SH-ceiling-001",
+       "SH-light-001",
+       "SH-dimension-source-001"
+      ]
+     },
+     {
+      "text": "Natural ventilation is enough for air weapons with 10 lanes or fewer",
+      "ids": [
+       "SH-ventilation-001"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "pairs": {
+  "MG-PB": {
+   "pair": [
+    "MG",
+    "PB"
+   ],
+   "relation": "side_by_side",
+   "conditional": false,
+   "note": "Both quiet precision sports with fixed installations; minigolf names billiards as a partner.",
+   "ids": [
+    "MG-sharing-partners-named-001"
+   ]
+  },
+  "BO-PB": {
+   "pair": [
+    "BO",
+    "PB"
+   ],
+   "relation": "separate_rooms",
+   "conditional": true,
+   "note": "Gravel dust and watering would harm the table cloth: keep in separate rooms, share support.",
+   "ids": [
+    "BO-ventilation-001",
+    "PB-support-spaces-001"
+   ]
+  },
+  "AR-PB": {
+   "pair": [
+    "AR",
+    "PB"
+   ],
+   "relation": "separate_rooms",
+   "conditional": false,
+   "note": "Workbook hypothesis H1: dedicated areas with a shared entrance.",
+   "ids": [
+    "PB-support-spaces-001",
+    "AR-support-spaces-001"
+   ]
+  },
+  "CA-PB": {
+   "pair": [
+    "CA",
+    "PB"
+   ],
+   "relation": "separate_rooms",
+   "conditional": false,
+   "note": "Fixed tables cannot share floor with casting lines.",
+   "ids": [
+    "PB-table-weight-001"
+   ]
+  },
+  "FD-PB": {
+   "pair": [
+    "FD",
+    "PB"
+   ],
+   "relation": "separate_rooms",
+   "conditional": false,
+   "note": "Fixed tables cannot share floor with a team sport.",
+   "ids": [
+    "PB-table-weight-001"
+   ]
+  },
+  "PB-SH": {
+   "pair": [
+    "PB",
+    "SH"
+   ],
+   "relation": "separate_rooms",
+   "conditional": true,
+   "note": "Range is not a public space; check access routes through any shared entrance.",
+   "ids": [
+    "SH-access-001"
+   ]
+  },
+  "BO-MG": {
+   "pair": [
+    "BO",
+    "MG"
+   ],
+   "relation": "side_by_side",
+   "conditional": true,
+   "note": "Hypothesis H3: shared meeting and social space around dedicated areas. Check dust from the boule gravel.",
+   "ids": [
+    "MG-sharing-partners-named-001",
+    "BO-ventilation-001"
+   ]
+  },
+  "AR-MG": {
+   "pair": [
+    "AR",
+    "MG"
+   ],
+   "relation": "separate_rooms",
+   "conditional": false,
+   "note": "Fixed lanes; arrows need a clear safety zone.",
+   "ids": [
+    "AR-obstacles-001"
+   ]
+  },
+  "CA-MG": {
+   "pair": [
+    "CA",
+    "MG"
+   ],
+   "relation": "separate_rooms",
+   "conditional": false,
+   "note": "Minigolf names casting as a partner for shared functions, not shared floor.",
+   "ids": [
+    "MG-sharing-partners-named-001"
+   ]
+  },
+  "FD-MG": {
+   "pair": [
+    "FD",
+    "MG"
+   ],
+   "relation": "separate_rooms",
+   "conditional": false,
+   "note": "Minigolf names frisbee as a partner for shared functions, not shared floor.",
+   "ids": [
+    "MG-sharing-partners-named-001"
+   ]
+  },
+  "MG-SH": {
+   "pair": [
+    "MG",
+    "SH"
+   ],
+   "relation": "separate_rooms",
+   "conditional": true,
+   "note": "Range access rules apply to shared entrances.",
+   "ids": [
+    "SH-access-001"
+   ]
+  },
+  "AR-BO": {
+   "pair": [
+    "AR",
+    "BO"
+   ],
+   "relation": "separate_rooms",
+   "conditional": true,
+   "note": "Archery names boule as a parallel partner, but the boule surface is permanent.",
+   "ids": [
+    "AR-sharing-partners-named-001",
+    "BO-changeover-001"
+   ]
+  },
+  "BO-CA": {
+   "pair": [
+    "BO",
+    "CA"
+   ],
+   "relation": "separate_rooms",
+   "conditional": true,
+   "note": "Casting names boule as a partner; the boule surface is permanent.",
+   "ids": [
+    "CA-sharing-partners-named-001",
+    "BO-changeover-001"
+   ]
+  },
+  "BO-FD": {
+   "pair": [
+    "BO",
+    "FD"
+   ],
+   "relation": "separate_rooms",
+   "conditional": false,
+   "note": "Gravel surface is unsuitable for running sports.",
+   "ids": [
+    "BO-surface-002"
+   ]
+  },
+  "BO-SH": {
+   "pair": [
+    "BO",
+    "SH"
+   ],
+   "relation": "separate_rooms",
+   "conditional": true,
+   "note": "Shooting guide says boule can use the space between firing line and target wall (H4), but the glued surface conflicts (C5). Treated as separate until verified.",
+   "ids": [
+    "SH-sharing-in-same-room-001",
+    "BO-changeover-001"
+   ]
+  },
+  "AR-CA": {
+   "pair": [
+    "AR",
+    "CA"
+   ],
+   "relation": "time_share",
+   "conditional": false,
+   "note": "Both need a clear hall and leave nothing behind; casting names archery as a partner.",
+   "ids": [
+    "CA-sharing-partners-named-001",
+    "AR-installations-001"
+   ]
+  },
+  "AR-FD": {
+   "pair": [
+    "AR",
+    "FD"
+   ],
+   "relation": "time_share",
+   "conditional": false,
+   "note": "Both can use an ordinary sports hall; archery butts must be stored between sessions.",
+   "ids": [
+    "AR-installations-001",
+    "FD-area-002"
+   ]
+  },
+  "AR-SH": {
+   "pair": [
+    "AR",
+    "SH"
+   ],
+   "relation": "time_share",
+   "conditional": true,
+   "note": "Hypothesis H5: archery shooting wall vs bullet trap, storage, range access rules.",
+   "ids": [
+    "SH-sharing-in-same-room-001",
+    "AR-sharing-partners-named-001",
+    "SH-access-001"
+   ]
+  },
+  "CA-FD": {
+   "pair": [
+    "CA",
+    "FD"
+   ],
+   "relation": "time_share",
+   "conditional": false,
+   "note": "Hypothesis H2: one area used at different times.",
+   "ids": [
+    "CA-sharing-partners-named-001",
+    "CA-sharing-note-001"
+   ]
+  },
+  "CA-SH": {
+   "pair": [
+    "CA",
+    "SH"
+   ],
+   "relation": "time_share",
+   "conditional": true,
+   "note": "Casting names shooting as a partner; targets and range equipment must be cleared or protected.",
+   "ids": [
+    "CA-sharing-partners-named-001",
+    "SH-temporary-ranges-001"
+   ]
+  },
+  "FD-SH": {
+   "pair": [
+    "FD",
+    "SH"
+   ],
+   "relation": "time_share",
+   "conditional": true,
+   "note": "Our inference only: neither page names the other. Fixed electronic targets must be protected from discs.",
+   "ids": [
+    "SH-sports-hall-integration-001"
+   ]
+  }
+ },
+ "example_site": {
+  "name": "Fyrishov, Uppsala: Hall A and Hall B",
+  "status": "Existing operational arena, not a vacant property. Availability and permission for permanent installations are unknown.",
+  "source": "Faktablad Hall A och B (fact sheet, 2 pages, floor plan on page 2)",
+  "zones": [
+   {
+    "id": "B",
+    "name": "Hall B",
+    "L": 42,
+    "W": 21,
+    "ceiling": 9.9,
+    "setting": "indoor",
+    "surface": "sprung sports floor",
+    "water": false,
+    "stands": "fixed stand along one long side, 330 seats (max 800 people)",
+    "stand_sides": 1,
+    "obstacles": "none shown on the plan",
+    "provenance": "stated on fact sheet"
+   },
+   {
+    "id": "A",
+    "name": "Hall A",
+    "L": 44,
+    "W": 22,
+    "ceiling": 9.6,
+    "setting": "indoor",
+    "surface": "sprung sports floor",
+    "water": false,
+    "stands": "fixed stands along both long sides, 2,005 seats (max 3,500 people)",
+    "stand_sides": 2,
+    "obstacles": "none shown on the plan",
+    "provenance": "stated on fact sheet"
+   }
+  ],
+  "shared_support": [
+   "4 public entrances by Hall A",
+   "many toilets next to the halls, accessible toilet",
+   "lifts incl. for wheelchair users",
+   "café/serving can be arranged in all halls",
+   "about 600 parking spaces",
+   "loading dock by Hall A",
+   "1 Gbit network, PA system"
+  ],
+  "not_read_from_plan": [
+   "exact position of columns or doors inside halls",
+   "power outlet positions (fact sheet refers to the drawing)",
+   "Hall C and D (can combine to 4,000 m2)"
+  ]
+ }
+}

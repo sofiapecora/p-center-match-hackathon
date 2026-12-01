@@ -1,0 +1,10 @@
+{
+ "_meta": { "version": "v1", "note": "Engine settings kept as data so that adding a sport needs no code change. sport_order sets ledger order and tie-breaking; sports missing from it are appended." },
+ "sport_order": ["PB", "AR", "BO", "MG", "CA", "FD", "SH"],
+ "gap_m": 1,
+ "slot_names": ["Mon and Wed evenings", "Tue and Thu evenings", "Fri evening and weekend"],
+ "floor_rules": {
+  "needs_solid_floor": { "surface_pattern": "sprung|sviktande|sviktgolv", "downgrade": true, "note": "Glued stone dust needs a clean, solid floor; this hall has a sprung sports floor (BO-surface-002).", "record_ids": ["BO-surface-002"] },
+  "heavy_fixed": { "surface_pattern": "sprung|sviktande|sviktgolv", "downgrade": false, "note": "Heavy tables on a sprung sports floor: floor load must be checked (PB-table-weight-001).", "record_ids": ["PB-table-weight-001"] }
+ }
+}

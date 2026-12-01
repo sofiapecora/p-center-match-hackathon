@@ -1,0 +1,189 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { zoneArea, type EngineOptions, type EngineResult, type SiteCard, type Zone } from "@cpm/shared";
+import { Hall3D, type Hall3DHandle } from "../three/Hall3D.tsx";
+import { buildScene } from "../three/scene.ts";
+import { FootprintPlan, describePlan } from "./FootprintPlan.tsx";
+import { Cell, Segmented, Swatch, useData } from "./common.tsx";
+
+const HINT = "Drag to rotate · scroll or pinch to zoom · shift-drag to pan · click equipment for details";
+const SLIDERS = [
+  { field: "ceiling" as const, label: "ceiling height", min: 2, max: 12, step: 0.1 },
+  { field: "W" as const, label: "width", min: 8, max: 30, step: 0.5 },
+  { field: "L" as const, label: "length", min: 10, max: 60, step: 0.5 },
+];
+
+interface Props {
+  result: EngineResult; site: SiteCard; options: EngineOptions; slot: number; view: "3d" | "plan"; dirty: boolean;
+  onSlot(s: number): void; onView(v: "3d" | "plan"): void; onOptions(o: Partial<EngineOptions>): void;
+  onSlide(zoneId: string, field: "ceiling" | "W" | "L", value: number): void; onReset(): void; onFocusSport(c: string): void;
+}
+
+export function ModelCell({ result, site, options, slot, view, dirty, onSlot, onView, onOptions, onSlide, onReset, onFocusSport }: Props) {
+  const { data } = useData();
+  const stage = useRef<Hall3DHandle>(null);
+  const [auto, setAuto] = useState(false);
+  const [caption, setCaption] = useState(HINT);
+  const [touring, setTouring] = useState(false);
+  const [no3d, setNo3d] = useState(false);
+  const timers = useRef<number[]>([]);
+  const [param, setParam] = useState("");
+  const name = (c: string) => data.sports[c]?.name ?? c;
+  const slotNames = data.config.slot_names.slice(0, options.slotCount);
+  const scene = useMemo(() => buildScene(data, result, slot), [data, result, slot]);
+  const show3d = view === "3d" && !no3d && result.fitting;
+
+  const stopTour = () => { timers.current.forEach(clearTimeout); timers.current = []; setTouring(false); setCaption(HINT); };
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // The latest result is read inside tour steps, which run after later renders.
+  const latest = useRef(result);
+  latest.current = result;
+  const slotText = (s: number) => {
+    const names = latest.current.plan.halls.flatMap((h) => (h.slots[s] ?? []).map((p) => name(p.c)));
+    return `${slotNames[s]}: ${names.join(", ") || "free"}`;
+  };
+  const playTour = () => {
+    if (touring) { stopTour(); return; }
+    if (view !== "3d") onView("3d");
+    const last = result.plan.halls.length - 1;
+    const fixed = [...new Set(result.plan.halls.flatMap((h) => h.fixed.map((p) => name(p.c))))];
+    const fixedHall = Math.max(0, result.plan.halls.findIndex((h) => h.fixed.length));
+    const steps: [number, string | null, number, (() => string) | string][] = [
+      [0, "overview", 0, "Halls at true size. Dashed outlines show the floor each sport needs."],
+      [4200, `inside:${last}`, 0, () => slotText(0)],
+      ...slotNames.slice(1).map((_, i): [number, null, number, () => string] => [i ? 4000 : 4600, null, i + 1, () => slotText(i + 1)]),
+      ...(fixed.length ? [[4000, `inside:${fixedHall}`, 0, `${fixed.join(" and ")} stay all week${options.permanentAllowed === "yes" ? "." : ", if the owner allows a permanent installation."}`] as [number, string, number, string]] : []),
+      [5200, "top", 0, "Top view: how the pieces share the floor."],
+      [3600, "overview", 0, "Change a site value below and the model rebuilds."],
+    ];
+    setTouring(true);
+    let at = 0;
+    for (const [wait, camera, s, text] of steps) {
+      at += wait;
+      timers.current.push(window.setTimeout(() => {
+        onSlot(s);
+        if (camera) stage.current?.go(camera);
+        // Wait one frame so the caption describes the slot that is now shown.
+        timers.current.push(window.setTimeout(() => setCaption(typeof text === "function" ? text() : text), 60));
+      }, at));
+    }
+    timers.current.push(window.setTimeout(stopTour, at + 3800));
+  };
+
+  const params = site.zones.flatMap((z: Zone) => SLIDERS.filter((s) => typeof z[s.field] === "number").map((s) => ({ ...s, id: `${z.id}.${s.field}`, zone: z })));
+  const active = params.find((p) => p.id === param) ?? params[0];
+  const activeValue = active ? (active.zone[active.field] as number) : 0;
+  const min = active ? Math.min(active.min, Math.floor(activeValue)) : 0;
+  const max = active ? Math.max(active.max, Math.ceil(activeValue)) : 1;
+  const tickStep = max - min > 30 ? 5 : 1;
+
+  const formats = result.sportOrder.filter((c) => data.variants[c]!.length > 1);
+  const label = result.fitting ? describePlan(result, slot, name, slotNames[slot] ?? "") : "";
+
+  return (
+    <Cell title="Floor plan" className="c-model slab" aside={result.fitting ? <Segmented label="View" value={view} onChange={(v) => { stopTour(); onView(v); }} options={[["3d", "3D"], ["plan", "2D plan"]]} /> : undefined}>
+      {!result.fitting ? (
+        <div className="cell-body">
+          {result.zones.every((z) => z.setting === "outdoor" || z.kind === "outdoor_area") ? (
+            <p><strong>No floor fitting for this site.</strong> Outdoor areas are checked against the requirements, but not laid out. The verdicts, reasons and suggestions below still apply.</p>
+          ) : (
+            <>
+              <p><strong>No floor to fit sports on yet.</strong> The size of the space is not known. Draw its shape (any shape, not only rectangles) or type its length and width under Your site, and the plan appears here.</p>
+              <button type="button" className="primary" onClick={() => window.dispatchEvent(new CustomEvent("cpm:draw-shape", { detail: result.zones.find((z) => z.setting !== "outdoor" && z.kind !== "outdoor_area")?.id }))}>Draw the shape</button>
+            </>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="slab-section">
+            <Segmented label="Time slot" value={slot} onChange={(s) => { stopTour(); onSlot(s); }} options={slotNames.map((n, i) => [i, n])} />
+            {show3d && (
+              <div className="row camera-row">
+                {/* One view menu instead of a row of camera buttons. */}
+                <label className="field">View
+                  <select value="" onChange={(e) => { stopTour(); if (e.target.value) stage.current?.go(e.target.value); e.target.value = ""; }}>
+                    <option value="">Choose a view…</option>
+                    <option value="overview">Overview</option>
+                    <option value="top">From above</option>
+                    {scene.zones.map((z, i) => <option key={z.id} value={`inside:${i}`}>Inside {z.name}</option>)}
+                    {scene.zones.map((z, i) => z.standSides > 0 && <option key={`s${z.id}`} value={`stands:${i}`}>From the stands, {z.name}</option>)}
+                  </select>
+                </label>
+                <div className="tabs" role="group" aria-label="Camera">
+                  <button type="button" aria-pressed={auto} onClick={() => stage.current?.setAuto(!auto)}>Rotate</button>
+                  <button type="button" aria-pressed={touring} onClick={playTour}>{touring ? "Stop tour" : "Play tour"}</button>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="stage">
+            {show3d
+              ? <Hall3D ref={stage} scene={scene} label={label} onAutoChange={setAuto} onUserInput={stopTour} onFocusSport={onFocusSport} onUnavailable={() => setNo3d(true)} />
+              : <FootprintPlan result={result} slot={slot} />}
+            <i className="crop tl" /><i className="crop tr" /><i className="crop bl" /><i className="crop br" />
+          </div>
+          {show3d && <p className="caption" aria-live="polite">{caption}</p>}
+          <p className="sr-only">{label}</p>
+        </>
+      )}
+      <details className="slab-section try" open={dirty}>
+        <summary>What if… (ceiling, size, permanent installations, formats)</summary>
+        {active && (
+          <>
+            <label className="field">Try a different value
+              <select value={active.id} onChange={(e) => setParam(e.target.value)}>
+                {params.map((p) => <option key={p.id} value={p.id}>{p.zone.name} {p.label}</option>)}
+              </select>
+            </label>
+            <div className="slider">
+              <div>
+                <input type="range" min={min} max={max} step={active.step} value={activeValue} data-testid="slider" aria-label={`${active.zone.name} ${active.label} in metres`}
+                  onChange={(e) => { stopTour(); onSlide(active.zone.id, active.field, Number(e.target.value)); }} />
+                <div className="ticks" aria-hidden="true">{Array.from({ length: Math.floor((max - min) / tickStep) + 1 }, (_, i) => <i key={i} className={(min + i * tickStep) % (tickStep * 5) === 0 ? "major" : ""} />)}</div>
+              </div>
+              <output className="value-box">{activeValue.toFixed(1)} m</output>
+            </div>
+          </>
+        )}
+        <div className="row">
+          <span className="small">Permanent installations</span>
+          <Segmented label="Permanent installations allowed (what-if)" value={options.permanentAllowed} onChange={(v) => onOptions({ permanentAllowed: v })} options={[["yes", "Yes"], ["unknown", "Unknown"], ["no", "No"]]} />
+          {formats.map((c) => (
+            <label key={c} className="field">{name(c)} format
+              <select value={options.format[c] ?? data.variants[c]![0]!.key} onChange={(e) => onOptions({ format: { ...options.format, [c]: e.target.value } })}>
+                {data.variants[c]!.map((v) => <option key={v.key} value={v.key}>{v.name}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+      </details>
+      {dirty && <div className="slab-section"><div className="row"><span className="tag">what-if values shown</span><div className="tabs"><button type="button" onClick={onReset}>Reset to confirmed values</button></div></div></div>}
+      {result.fitting && (
+        <div className="slab-section small">
+          {result.plan.halls.map((h) => {
+            const z = result.zones.find((x) => x.id === h.zoneId)!;
+            const used = [...h.fixed, ...(h.slots[slot] ?? [])].reduce((s, p) => s + p.l * p.w, 0), total = zoneArea(z) ?? z.L! * z.W!;
+            return <div key={z.id}><span className="mono">{z.name}: {Math.round(used)} of {Math.round(total)} m² used</span><div className="meter"><i style={{ width: `${Math.min(100, (100 * used) / total)}%` }} /></div></div>;
+          })}
+          {result.plan.unplaced.length > 0 && <p>Not placed: {result.plan.unplaced.map(([c, why]) => `${name(c)} (${why})`).join("; ")}.</p>}
+        </div>
+      )}
+      {result.fitting && (
+        <details className="slab-section">
+          <summary>How to read the plan, and weekly use</summary>
+          <p className="small">Dashed floor outline: the space a sport needs. See-through equipment: a fixed installation that depends on the owner's permission. Record sizes are used for billiard tables, lamp height, shooter width, minigolf lanes and boule pistes. Arrows, casting arcs, minigolf obstacles, people, the 18 m archery distance and ball sizes are illustrative. A red line or arc is above the ceiling.</p>
+          <div className="table-wrap" style={{ color: "var(--ink)", background: "var(--paper-3)" }}>
+            <table>
+              <thead><tr><th>Hall</th>{slotNames.map((n) => <th key={n}>{n}</th>)}</tr></thead>
+              <tbody>{result.plan.halls.map((h) => (
+                <tr key={h.zoneId}><th scope="row">{result.zones.find((z) => z.id === h.zoneId)!.name}</th>
+                  {slotNames.map((_, s) => { const list = [...h.fixed, ...(h.slots[s] ?? [])]; return <td key={s}>{list.length ? list.map((p) => <div key={p.c}><Swatch code={p.c} />{name(p.c)}</div>) : "free"}</td>; })}
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </details>
+      )}
+    </Cell>
+  );
+}
