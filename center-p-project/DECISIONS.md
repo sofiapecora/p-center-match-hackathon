@@ -1,7 +1,7 @@
 # Decisions
 
 ## Where the work lives
-- A self-contained TypeScript app in `center-p-project/`. It does not use or change the Python backend.
+- A TypeScript app in `center-p-project/`. For reading files it calls the team's Python plan reader (`backend/`, merged from `feature/plan-reading-location`) over HTTP, and falls back to its own reader when that service is not running. It does not change the Python code.
 - The Fyrishov PDF and the internal handoff note (`docs/handoff.md`) are not committed.
 - Ideas taken from the team's Python code: checking model quotes against the PDF page text, Google Maps link and coordinate parsing, the floor-plan reading rules, and proxy credentials (`ANTHROPIC_AUTH_TOKEN` + `ANTHROPIC_BASE_URL`).
 
@@ -32,3 +32,10 @@
 - **Refusal fallback** (beta) is on for the direct API and off behind a proxy. If the endpoint rejects it, the request is repeated without it.
 - **No key:** the browser builds the suggestion text from records, so the whole screening flow works offline.
 - Browser tests use the installed Microsoft Edge.
+
+## Plan reader and map picker
+- **Python service, not a port.** The plan reader (page-text filtering with verified quotes, plan detection, space boxes, scale calibration in code, structuring, OpenStreetMap lookup) is about 1500 lines of Python that the team keeps developing. The Node server calls its `POST /api/chat/upload` instead of copying it, so improvements arrive without a second port. `npm run ingest` starts it with this project's `.env`.
+- **Fallback.** Connection refused, a 5xx or an unexpected answer -> the built-in reader runs and the progress log says so. A 422 (bad input) is shown to the user. `INGEST_URL=off` disables the service.
+- **Mapping** (`toSiteCard`). Python provenance -> source and confidence: document text and typed text high, printed on a plan and OpenStreetMap medium, measured on a plan and assumed low. Assumed or measured areas are dropped, because they are only length x width and would go stale after an edit. Spaces the plan marks as not for sport become support facts. Facility values copied onto every hall are kept once. Python's conflicts are free text, so they become notes, not `conflicts` entries.
+- **Timeouts.** The map lookup takes 30-60 s and the Python side waits up to 120 s for it, so the server allows 210 s and the browser 240 s for `/api/extract`.
+- **Map picker.** Leaflet with OpenStreetMap tiles; address search through Nominatim on button press only (their policy forbids autocomplete). Both are called from the browser and only on user action. Controls restyled square to match the house rules; the attribution stays visible as the tile licence requires.

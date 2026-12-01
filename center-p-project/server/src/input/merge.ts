@@ -41,6 +41,15 @@ export const quoteOnPage = (quote: string, pageText: string) => !!quote.trim() &
 
 interface Candidate { value: number | string | boolean | Pt[]; confidence: Confidence; source: string; quote?: string }
 
+/** "Hall B" -> "B", otherwise "Z<n>". Ids stay unique within one card. */
+export function zoneId(name: string, index: number, used: Set<string>): string {
+  const short = /\b(?:hall|room|sal|lokal)\s+([A-Z0-9]{1,3})\b/i.exec(name)?.[1]?.toUpperCase();
+  let id = short && !used.has(short) ? short : `Z${index + 1}`;
+  for (let n = index + 2; used.has(id); n++) id = `Z${n}`;
+  used.add(id);
+  return id;
+}
+
 const zoneKey = (name: string) => name.toLowerCase().replace(/[^a-zåäö0-9]+/g, "");
 
 export function mergeDrafts(parts: DraftPart[], base: SiteCard["project"]): SiteCard {
@@ -80,9 +89,7 @@ export function mergeDrafts(parts: DraftPart[], base: SiteCard["project"]): Site
 
   const used = new Set<string>();
   const merged: Zone[] = [...zones.values()].slice(0, 12).map((entry, index) => {
-    const short = /\b(?:hall|room|sal|lokal)\s+([A-Z0-9]{1,3})\b/i.exec(entry.name)?.[1]?.toUpperCase();
-    const id = short && !used.has(short) ? short : `Z${index + 1}`;
-    used.add(id);
+    const id = zoneId(entry.name, index, used);
     const zone: Zone = { id, name: entry.name.slice(0, 120), kind: entry.kind, setting: entry.kind === "outdoor_area" ? "outdoor" : "unknown", stand_sides: 0, field_provenance: {} };
     for (const [field, list] of entry.fields) {
       list.sort((a, b) => CONFIDENCE[b.confidence] - CONFIDENCE[a.confidence]);

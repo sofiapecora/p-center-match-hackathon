@@ -32,12 +32,12 @@ export const emptyZone = (n: number): Zone => ({
 });
 
 const NUM = String.raw`(-?\d{1,3}(?:\.\d+)?)`;
-/** "59.86, 17.64" or a full Google Maps link -> coordinates. No network calls. (Ported from the team's Python parser.) */
+/** "59.86, 17.64", a full Google Maps link or an OpenStreetMap link -> coordinates. No network calls. (Ported from the team's Python parser.) */
 export function parseLocation(raw: string): { lat: number; lng: number } | null {
   const text = (() => { try { return decodeURIComponent(raw.trim()); } catch { return raw.trim(); } })();
   const isUrl = /^https?:\/\//i.test(text);
   const patterns = isUrl
-    ? [`!3d${NUM}!4d${NUM}`, `@${NUM},${NUM}`, `[?&](?:q|query|ll|destination|center)=${NUM}[,+ ]+${NUM}`]
+    ? [`!3d${NUM}!4d${NUM}`, `mlat=${NUM}&mlon=${NUM}`, `#map=\\d+/${NUM}/${NUM}`, `@${NUM},${NUM}`, `[?&](?:q|query|ll|destination|center)=${NUM}[,+ ]+${NUM}`]
     : [`^${NUM}\\s*[,; ]\\s*${NUM}$`];
   for (const p of patterns) {
     const m = new RegExp(p).exec(text);

@@ -8,6 +8,7 @@ import { config, log } from "./config.ts";
 import { ROOT, loadData, readJson } from "./data.ts";
 import { LlmError } from "./llm/client.ts";
 import { InputError, extractSite } from "./llm/extract.ts";
+import { IngestUnavailable, ingestAvailable, ingestSite } from "./input/ingest.ts";
 import { judgeTextRecords } from "./llm/judge.ts";
 import { explain } from "./llm/explain.ts";
 import { answer } from "./llm/ask.ts";
@@ -46,8 +47,8 @@ export function createApp() {
   const limiter = rateLimit({ windowMs: 5 * 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many requests. Wait a few minutes." }, skip: wantsDemo });
   const upload = multer({ storage: multer.memoryStorage(), limits: { files: config.maxFiles, fileSize: config.maxFileMb * 1024 * 1024, fields: 8, fieldSize: 20_000 } }).array("files", config.maxFiles);
 
-  app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, dataVersion: data.version, models: config.models, hasKey: config.hasKey(), demo: config.demo });
+  app.get("/api/health", async (_req, res) => {
+    res.json({ ok: true, dataVersion: data.version, models: config.models, hasKey: config.hasKey(), demo: config.demo, ingest: await ingestAvailable() });
   });
   app.get("/api/data", (_req, res) => { res.json(data); });
   app.get("/api/sample", (_req, res) => { res.json(fromSample(readJson("samples/site_card_fyrishov.json"))); });
@@ -76,7 +77,16 @@ export function createApp() {
         const text = String(req.body.text ?? "").slice(0, 5000);
         const permanent = ["yes", "no"].includes(req.body.permanent) ? req.body.permanent : "unknown";
         const type = siteCardSchema.shape.project.shape.type.catch("existing_hall").parse(req.body.projectType);
-        const out = await extractSite(files, text, { type, permanent_installations_allowed: permanent, location, free_text: text || undefined }, sse.progress, sse.signal);
+        const project = { type, permanent_installations_allowed: permanent, location, free_text: text || undefined } as const;
+        let out;
+        try {
+          // The team's Python plan reader first; the built-in reader when it is not running.
+          out = { ...(await ingestSite(files, text, project, sse.progress, sse.signal)), reader: "plan reader" };
+        } catch (error) {
+          if (!(error instanceof IngestUnavailable)) throw error;
+          sse.progress(`${error.message} Using the built-in reader.`);
+          out = { ...(await extractSite(files, text, project, sse.progress, sse.signal)), reader: "built-in" };
+        }
         sse.event("result", { ...out, source: "llm", totalMs: Date.now() - started });
       } catch (error) {
         if (!(error instanceof LlmError || error instanceof InputError)) log.error({ error: (error as Error).name }, "extract failed");

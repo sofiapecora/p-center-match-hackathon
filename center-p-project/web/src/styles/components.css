@@ -109,3 +109,22 @@ details.slab-section { display: block; border-top: 1px solid var(--slab-ink); }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100%); background: var(--paper); border-left: var(--rule-2); z-index: 21; overflow: auto; padding: 16px; }
 .drawer h3 { font: 600 18px var(--mono); text-transform: none; margin: 0; overflow-wrap: anywhere; }
 .drawer pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 12px/1.5 var(--mono); border: var(--rule); background: var(--paper-3); padding: 10px; }
+
+/* OpenStreetMap picker: Leaflet restyled to the house rules (square, ruled, no soft shadows) */
+.map-picker { display: grid; gap: 8px; min-width: 0; text-transform: none; letter-spacing: 0; font: 400 14px/1.35 var(--body); }
+.map-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.map-search input { min-width: 0; border-right: 0; }
+.map-search button { box-shadow: none; min-height: 40px; }
+.map-hits { list-style: none; margin: 0; padding: 0; border: var(--rule-2); background: var(--paper-3); }
+.map-hits li + li { border-top: var(--rule); }
+.map-hits button { width: 100%; min-height: 36px; border: 0; box-shadow: none; text-align: left; font: 400 13px/1.3 var(--body); text-transform: none; letter-spacing: 0; padding: 6px 8px; }
+.map-box { height: 240px; border: var(--rule-2); background: var(--paper-2); }
+.map-box.leaflet-container { font: 400 12px var(--body); }
+.map-box .leaflet-bar { border: var(--rule-2); border-radius: 0; box-shadow: none; }
+.map-box .leaflet-bar a { border-radius: 0 !important; color: var(--ink); border-bottom: var(--rule); width: 32px; height: 32px; line-height: 30px; }
+.map-box .leaflet-bar a:hover { background: var(--ink); color: var(--paper); }
+.map-box .leaflet-control-attribution { border-radius: 0; background: color-mix(in srgb, var(--paper) 88%, transparent); color: var(--ink); }
+.map-box .leaflet-control-attribution a { color: var(--pine); }
+.map-pin { background: var(--go); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.map-pin::after { content: ""; position: absolute; left: 5px; top: 5px; width: 4px; height: 4px; background: var(--ink); }
+.map-box :focus-visible { outline: 3px solid var(--mint); outline-offset: 0; }
