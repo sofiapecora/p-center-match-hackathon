@@ -213,6 +213,12 @@ export function SiteData({ card, onChange }: { card: SiteCard; onChange(card: Si
         {card.zones.length < 12 && <button type="button" className="sd-edit" onClick={addZone}>+ Add a space</button>}
       </div>
 
+      {card.shared_support.length > 0 && (
+        <details className="sd-more">
+          <summary>Facility and surroundings ({card.shared_support.length})</summary>
+          <ul className="small">{card.shared_support.map((m) => <li key={m}>{m}</li>)}</ul>
+        </details>
+      )}
       {(card.missing.length > 0 || card.notes.length > 0) && (
         <details className="sd-more">
           <summary>Not found and notes ({card.missing.length + card.notes.length})</summary>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { parseLocation, type PermanentAllowed, type Project } from "@cpm/shared";
 import { Segmented } from "./common.tsx";
+import { LocationPicker } from "./LocationPicker.tsx";
 
 export interface UploadRequest { files: File[]; text: string; location: { lat: number; lng: number } | null; permanent: PermanentAllowed; projectType: Project["type"] }
 
@@ -15,8 +16,9 @@ export const PROJECT_TYPES: [Project["type"], string][] = [
   ["existing_hall", "Existing hall"], ["conversion", "Conversion"], ["renovation", "Renovation"], ["new_build", "New build"], ["outdoor", "Outdoor site"],
 ];
 
-export function InputRail({ busy, canRead, onRead, onManual, onSample, onDemo }: {
-  busy: boolean; canRead: boolean; onRead(r: UploadRequest): void; onManual(type: Project["type"]): void; onSample(): void; onDemo(): void;
+export function InputRail({ busy, canRead, planReader, onRead, onManual, onSample, onDemo }: {
+  /** planReader: the Python plan reader is running, so a location alone can be read (surroundings from OpenStreetMap). */
+  busy: boolean; canRead: boolean; planReader: boolean; onRead(r: UploadRequest): void; onManual(type: Project["type"]): void; onSample(): void; onDemo(): void;
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [text, setText] = useState("");
@@ -32,6 +34,7 @@ export function InputRail({ busy, canRead, onRead, onManual, onSample, onDemo }:
     setHint(ok.length < [...list].length ? "Only PDF, PNG, JPEG and WebP files can be read." : "");
   };
   const location = place.trim() ? parseLocation(place) : null;
+  const hasInput = files.length > 0 || !!text.trim() || (planReader && !!location);
 
   const locate = () => {
     if (!navigator.geolocation) { setPlaceNote("This browser has no location service."); return; }
@@ -43,14 +46,14 @@ export function InputRail({ busy, canRead, onRead, onManual, onSample, onDemo }:
   };
 
   const submit = () => {
-    if (!files.length && !text.trim()) { setHint("Describe the site or add a file first, or try an example below."); return; }
+    if (!hasInput) { setHint(planReader ? "Describe the site, add a file or pick a location first, or try an example below." : "Describe the site or add a file first, or try an example below."); return; }
     if (!canRead) { setHint("Reading text and files is not available right now. Enter the size by hand instead."); return; }
     setHint("");
     onRead({ files, text, location, permanent, projectType: type });
   };
   return (
     <div className="cell-body stack">
-      <p className="small dim">Describe a hall or site, or upload its plans or fact sheet. It is checked against the seven precision sports in Center P.</p>
+      <p className="small dim">Describe a hall or site, upload its plans or fact sheet, or pick it on the map. It is checked against the seven precision sports in Center P.</p>
       <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <label className="field">Describe the site
           <textarea value={text} maxLength={5000} onChange={(e) => { setText(e.target.value); setHint(""); }} placeholder="A former warehouse, 30 by 18 metres, ceiling about 6 m, concrete floor" />
@@ -72,6 +75,18 @@ export function InputRail({ busy, canRead, onRead, onManual, onSample, onDemo }:
             <li key={`${f.name}-${i}`}><span>{f.name}</span><button type="button" className="sd-edit" onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}>Remove</button></li>
           ))}</ul>
         )}
+        <div className="field"><span className="small dim">Location (optional)</span>
+          <LocationPicker value={location} onChange={(v) => { setPlace(`${v.lat}, ${v.lng}`); setPlaceNote(""); }} />
+        </div>
+        <label className="field">Or coordinates / a Google maps link
+          <input value={place} onChange={(e) => { setPlace(e.target.value); setPlaceNote(""); }} placeholder="59.8586, 17.6389" />
+        </label>
+        {place.trim() && !location && <p className="small">Not readable as coordinates or a full map link.</p>}
+        {placeNote && <p className="small" role="status">{placeNote}</p>}
+        <div className="row">
+          <button type="button" className="sd-edit" onClick={locate}>Use my location</button>
+          {place && <button type="button" className="sd-edit" onClick={() => { setPlace(""); setPlaceNote(""); }}>Clear location</button>}
+        </div>
         <details className="sd-more">
           <summary>More options</summary>
           <div className="stack" style={{ marginTop: 8 }}>
@@ -80,18 +95,12 @@ export function InputRail({ busy, canRead, onRead, onManual, onSample, onDemo }:
                 {PROJECT_TYPES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
               </select>
             </label>
-            <label className="field">Location (coordinates or a map link)
-              <input value={place} onChange={(e) => { setPlace(e.target.value); setPlaceNote(""); }} placeholder="59.8586, 17.6389" />
-            </label>
-            {place.trim() && !location && <p className="small">Not readable as coordinates or a full map link.</p>}
-            {placeNote && <p className="small" role="status">{placeNote}</p>}
-            <button type="button" className="sd-edit" onClick={locate}>Use my location</button>
             <div className="field"><span className="small dim">Permanent installations allowed?</span>
               <Segmented label="Permanent installations allowed" value={permanent} onChange={setPermanent} options={[["yes", "Yes"], ["unknown", "Unknown"], ["no", "No"]]} />
             </div>
           </div>
         </details>
-        <button type="submit" className="primary" disabled={busy}>Analyse site</button>
+        <button type="submit" className="primary" disabled={busy}>{files.length || text.trim() || !location ? "Analyse site" : "Read the location"}</button>
         {hint && <p className="small hint" role="status">{hint}</p>}
       </form>
       <div className="start-links">

@@ -1,7 +1,7 @@
 import type { EngineData, EngineOptions, EngineResult, ExplainResult, ExplainSource, JudgementCheck, SiteCard, SitePatch, StageTiming } from "@cpm/shared";
 
-export interface Health { ok: boolean; dataVersion: string; models: Record<string, string>; hasKey: boolean; demo: boolean }
-export interface ExtractDone { siteCard: SiteCard; timings: StageTiming[]; source: "llm" | "demo"; demoKind?: string; totalMs: number }
+export interface Health { ok: boolean; dataVersion: string; models: Record<string, string>; hasKey: boolean; demo: boolean; ingest?: boolean }
+export interface ExtractDone { siteCard: SiteCard; timings: StageTiming[]; source: "llm" | "demo"; reader?: "plan reader" | "built-in"; demoKind?: string; totalMs: number }
 export interface ExplainDone { result: ExplainResult; source: ExplainSource; demoKind?: string; reason?: string; timings: StageTiming[]; totalMs: number }
 export interface AskDone { text: string; patches: SitePatch[]; checked: boolean; timings: StageTiming[] }
 export interface CaseBody { siteCard: SiteCard; options: EngineOptions; judgements?: JudgementCheck[]; demo?: boolean }
@@ -17,8 +17,8 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 /** Reads a server-sent event stream from a POST. Resolves with the "result" event. */
-async function sse<T>(url: string, init: RequestInit, on: (event: string, data: any) => void): Promise<T> {
-  const response = await fetch(url, { method: "POST", signal: AbortSignal.timeout(150_000), ...init }).catch(() => {
+async function sse<T>(url: string, init: RequestInit, on: (event: string, data: any) => void, timeoutMs = 150_000): Promise<T> {
+  const response = await fetch(url, { method: "POST", signal: AbortSignal.timeout(timeoutMs), ...init }).catch(() => {
     throw new Error("The server could not be reached.");
   });
   if (!response.ok || !response.body) throw await failure(response);
@@ -48,7 +48,8 @@ export const api = {
   health: () => getJson<Health>("/api/health"),
   data: () => getJson<EngineData>("/api/data"),
   sample: () => getJson<SiteCard>("/api/sample"),
-  extract: (form: FormData, onProgress: (m: string) => void) => sse<ExtractDone>("/api/extract", { body: form }, (e, d) => e === "progress" && onProgress(d.message)),
+  // The plan reader reads every plan and waits for the OpenStreetMap lookup: allow it more time.
+  extract: (form: FormData, onProgress: (m: string) => void) => sse<ExtractDone>("/api/extract", { body: form }, (e, d) => e === "progress" && onProgress(d.message), 240_000),
   async analyze(body: CaseBody & { judge: boolean }) {
     const response = await fetch("/api/analyze", { method: "POST", ...json(body), signal: AbortSignal.timeout(100_000) });
     if (!response.ok) throw await failure(response);

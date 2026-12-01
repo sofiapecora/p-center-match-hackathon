@@ -11,7 +11,7 @@
     "web"
   ],
   "scripts": {
-    "dev": "concurrently -k -n server,web \"npm run dev -w server\" \"npm run dev -w web\"",
+    "dev": "concurrently -k -n server,web,ingest \"npm run dev -w server\" \"npm run dev -w web\" \"npm run ingest\"",
     "build": "npm run typecheck && npm run build -w web",
     "start": "npm run start -w server",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -20,11 +20,13 @@
     "data:diff": "tsx scripts/data-diff.ts",
     "contrast": "tsx scripts/contrast.ts",
     "demo:record": "tsx scripts/demo-record.ts",
-    "e2e": "npm run build -w web && playwright test"
+    "e2e": "npm run build -w web && playwright test",
+    "ingest": "tsx scripts/ingest-service.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/express": "^4.17.25",
+    "@types/leaflet": "^1.9.23",
     "@types/multer": "^2.3.0",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",

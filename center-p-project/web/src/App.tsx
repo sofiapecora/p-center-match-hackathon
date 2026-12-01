@@ -297,7 +297,7 @@ export function App() {
                     <button type="button" onClick={reset}>Cancel</button>
                   </div>
                 ) : (
-                  <InputRail busy={false} canRead={canRead} onSample={loadSample} onDemo={() => read(null, true)} onRead={(r) => read(r, demo && !health?.hasKey)}
+                  <InputRail busy={false} canRead={canRead} planReader={!!health?.ingest} onSample={loadSample} onDemo={() => read(null, true)} onRead={(r) => read(r, demo && !health?.hasKey)}
                     onManual={(type) => { const useDemo = !!health?.demo; setDemo(useDemo); analyse({ project: { type, permanent_installations_allowed: "unknown" }, zones: [{ ...emptyZone(1), ...(type === "outdoor" ? { name: "Outdoor area", kind: "outdoor_area" as const, setting: "outdoor" as const } : {}) }], shared_support: [], missing: [], conflicts: [], notes: [] }, undefined, useDemo); }} />
                 )}
               </Cell>

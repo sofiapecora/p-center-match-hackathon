@@ -14,7 +14,9 @@ cp .env.example .env      # then fill in ANTHROPIC_API_KEY (or the proxy pair)
 npm run dev               # web on http://localhost:5173, API on :8787
 ```
 
-Production, one server: `npm run build && npm start`, then open http://localhost:8787.
+`npm run dev` also starts the **plan reader**, the team's Python pipeline in `../backend`, on port 8790. It needs [uv](https://docs.astral.sh/uv/) and a one-time `uv sync -p 3.14` in the repository root (some wheels are not built for Python 3.15 yet). Without it the app uses its built-in reader and says so in the progress log.
+
+Production, one server: `npm run build && npm start` (plus `npm run ingest` for the plan reader), then open http://localhost:8787.
 
 On Windows you can also double-click `start.cmd`. It installs, builds and starts the app.
 
@@ -48,7 +50,8 @@ The server listens on 127.0.0.1 only. Set `HOST` to change that.
 
 ## How it works
 
-1. **Read** (`server/src/input`, `llm/extract.ts`). PDFs up to 20 pages are sent whole. Longer ones are triaged by keywords without a model, split into parts of at most 15 pages and read three at a time. Page numbers refer to the original file. A quote that is not on its page lowers the confidence to low. Uploads stay in memory.
+1. **Read.** With the plan reader running (`server/src/input/ingest.ts` -> `POST /api/chat/upload` of `../backend`), files, text and location go to the Python pipeline. It keeps verified page passages, reads every drawing (plan or not, spaces, printed sizes), measures unlabelled spaces with the plan's scale, structures everything into one card per hall and looks up the surroundings of the location on OpenStreetMap (transport, parking, neighbours, terrain). The answer becomes a site card: measured sizes are flagged low confidence, facility and map facts appear under **Facility and surroundings**. The location is picked on an embedded OpenStreetMap map (click, drag the pin, or search an address with Nominatim), typed as coordinates, or pasted as a Google Maps or OpenStreetMap link; with the plan reader a location alone can be read.
+   Without the plan reader the built-in reader (`server/src/input`, `llm/extract.ts`) runs: PDFs up to 20 pages are sent whole. Longer ones are triaged by keywords without a model, split into parts of at most 15 pages and read three at a time. Page numbers refer to the original file. A quote that is not on its page lowers the confidence to low. Uploads stay in memory.
 2. **Confirm.** Every extracted value has a source and a confidence. Unconfirmed values are treated as unknown. Low-confidence and disputed values block analysis.
 3. **Check** (`shared/src/engine`, runs in the browser and on the server). Numeric gates, verdicts, time-slot packing and ranking. No model.
 4. **Judge** (`llm/judge.ts`). The model judges mandatory text requirements. It can only lower a verdict.

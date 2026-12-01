@@ -255,6 +255,8 @@ describe("inputs", () => {
   it("reads coordinates and map links", () => {
     expect(parseLocation("59.8586, 17.6389")).toEqual({ lat: 59.8586, lng: 17.6389 });
     expect(parseLocation("https://www.google.com/maps/@59.85,17.63,15z")).toEqual({ lat: 59.85, lng: 17.63 });
+    expect(parseLocation("https://www.openstreetmap.org/?mlat=59.8697&mlon=17.6225#map=17/59.8/17.6")).toEqual({ lat: 59.8697, lng: 17.6225 });
+    expect(parseLocation("https://www.openstreetmap.org/#map=16/59.8697/17.6225")).toEqual({ lat: 59.8697, lng: 17.6225 });
     expect(parseLocation("Uppsala")).toBeNull();
   });
   it("demo extraction matches the sample dimensions", () => {

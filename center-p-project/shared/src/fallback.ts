@@ -41,9 +41,9 @@ function checkSentence(t: Check, zone: string, sport: string): string {
       if (t.result === "unknown") return `${zone}'s size is not known yet; ${sport} needs a free ${need}.`;
       return `${zone} (${t.site}) is too small for the free ${need} ${sport} ${t.strength === "soft" ? "prefers" : "needs"}.`;
     case "usable_area_m2":
-      if (t.result === "pass") return `${zone} has ${t.site}, enough for the ${num(t.need)} m² ${sport} needs.`;
+      if (t.result === "pass") return `${zone} has enough floor area for the ${num(t.need)} m² ${sport} needs.`;
       if (t.result === "unknown") return `${zone}'s floor area is not known yet; ${sport} needs ${num(t.need)} m².`;
-      return `${zone} has ${t.site}, less than the ${num(t.need)} m² ${sport} needs.`;
+      return `${zone}'s floor area is less than the ${num(t.need)} m² ${sport} needs.`;
     case "max_clear_length_m":
       if (t.result === "pass") return `${zone} has a clear line of ${t.site}; ${sport} needs ${num(t.need)} m.`;
       if (t.result === "unknown") return `${zone}'s longest clear line is not known yet; ${sport} needs ${num(t.need)} m.`;

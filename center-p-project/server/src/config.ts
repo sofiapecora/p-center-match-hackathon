@@ -17,6 +17,12 @@ export const config = {
   maxFileMb: Number(env.MAX_FILE_MB || 25),
   maxFiles: 5,
   timeouts: { extract: Number(env.TIMEOUT_EXTRACT_MS || 60_000), explain: Number(env.TIMEOUT_EXPLAIN_MS || 45_000) },
+  // The team's Python plan reader (backend/ in the repository root, started by `npm run ingest`).
+  // INGEST_URL=off uses only the built-in reader.
+  ingest: {
+    url: /^(off|0|false|none)$/i.test(env.INGEST_URL ?? "") ? "" : (env.INGEST_URL || `http://127.0.0.1:${env.INGEST_PORT || 8790}`).replace(/\/+$/, ""),
+    timeoutMs: Number(env.TIMEOUT_INGEST_MS || 210_000),
+  },
   models: {
     triage: env.MODEL_TRIAGE || "claude-haiku-5-5",
     extract: env.MODEL_EXTRACT || "claude-sonnet-5-5",
