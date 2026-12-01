@@ -49,11 +49,12 @@ def receive_chat_upload(
     images: list[UploadFile | str] = File(default=[], description="Plans/drawings as PNG or JPG"),
     text: str = Form("", description="Your description of the site / what you want to use it for"),
     location: str = Form("", description="Google Maps / OpenStreetMap link or coordinates 'lat, lon'"),
-    analyze: bool = Form(False, description="Also run the venue analysis for every site found"),
+    analyze: bool = Form(True, description="Run the venue analysis (sport matching) for every site found"),
 ) -> ChatResponse:
     """Same as /api/chat, but with file upload boxes (use this from the /docs page).
 
     Every input is optional, but give at least one of pdfs, images, text or location.
+    The venue analysis runs by default as the last step; each analysis has a plain-text `reply`.
     """
     pdf_data, pdf_names = _read_uploads(pdfs, "pdf")
     image_data, image_names = _read_uploads(images, "image")

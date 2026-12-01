@@ -6,9 +6,11 @@ import io
 from fastapi.testclient import TestClient
 from reportlab.pdfgen import canvas
 
+from backend import routes
 from backend.ingest.models import Evidence, Fact, Zone
 from backend.ingest.site_card import build_site_cards
 from backend.main import app
+from backend.schemas import ChatResponse
 
 client = TestClient(app)
 
@@ -291,3 +293,19 @@ def test_misread_printed_size_is_rejected():
     assert rejected and rejected[0].startswith("HALL B")
     assert method == "calibrated on printed sizes of HALL A"
     assert [(m.name, m.length_m, m.width_m) for m in measured] == [("HALL B", 42, 21)]
+
+
+def test_upload_runs_venue_analysis_by_default(monkeypatch):
+    seen = {}
+
+    def fake_handle_chat(request):
+        seen["analyze"] = request.analyze
+        return ChatResponse(documents=[], user_text=None, sites=[])
+
+    monkeypatch.setattr(routes, "handle_chat", fake_handle_chat)
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+
+    response = client.post("/api/chat/upload", files=[("images", ("plan.png", png, "image/png"))])
+
+    assert response.status_code == 200
+    assert seen["analyze"] is True

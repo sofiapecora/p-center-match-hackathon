@@ -174,6 +174,12 @@ class VenueAnalysisResult(BaseModel):
 
     venue_summary: str
     sports: list[SportAssessment]
+    reply: str = Field(description=(
+        "Conversational plain-text reply to the user: a short, friendly paragraph (2-4 sentences) "
+        "that sums up which sports fit, always ends with a concrete proposal (the most likely sports, "
+        "marked tentative, and the measurement that would confirm them), and names the missing information. "
+        "No lists, no JSON."
+    ))
 
 
 class MapLocationRequest(BaseModel):
