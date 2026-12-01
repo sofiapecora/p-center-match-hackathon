@@ -34,7 +34,7 @@ for (const width of [1300, 400]) {
     const errors = watchErrors(page);
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    await expect(page.getByText("waiting for site").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
     await page.screenshot({ path: `tests/screens/${width}-1-empty.png`, fullPage: true });
 
     // No confirm step: the sample goes straight to the results, with every value editable in 01.

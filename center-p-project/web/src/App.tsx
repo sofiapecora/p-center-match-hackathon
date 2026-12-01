@@ -5,7 +5,7 @@ import { InputRail, type UploadRequest } from "./components/InputRail.tsx";
 import { SiteData, acceptAll, setZoneField, parseField } from "./components/SiteCardEditor.tsx";
 import { ModelCell } from "./components/ModelCell.tsx";
 import { Ledger, Questions, Reasons, Suggestions, type ChatState, type ExplainState } from "./components/Results.tsx";
-import { Cell, DataContext, Flight, Waiting } from "./components/common.tsx";
+import { Cell, DataContext, Flight, Swatch } from "./components/common.tsx";
 import { Banner } from "./brand/Banner.tsx";
 import { Report } from "./components/Report.tsx";
 
@@ -235,9 +235,15 @@ export function App() {
               }}>Download report (PDF)</button>
             )}
           </div>
-          <div className="wide"><span className="k">Site</span><span className="v">{project?.name ?? "No site yet"}{project?.municipality ? ` · ${project.municipality}` : ""}</span></div>
-          <div><span className="k">Date</span><span className="v">{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span></div>
-          {demo ? <div className="demo" data-testid="demo-tag"><span className="k">Data</span><span className="v">Example data</span></div> : <div><span className="k">Status</span><span className="v">Preliminary screening</span></div>}
+          {phase !== "results" && <p className="promise">Find out which precision sports could fit your hall, and how.</p>}
+          {phase === "results" && (
+            // One quiet line under the title; a site without a name is called by its spaces.
+            <p className="meta-line">
+              <span>{project?.name || (site ?? draft)?.zones.map((z) => z.name).join(", ") || "Unnamed site"}{project?.municipality && !project.name?.includes(project.municipality) ? `, ${project.municipality}` : ""}</span>
+              <span>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span>
+              {demo ? <span data-testid="demo-tag">Example data</span> : <span>Preliminary screening</span>}
+            </p>
+          )}
         </header>
         <main className="grid" id="content">
           {failure && (
@@ -272,7 +278,7 @@ export function App() {
             </>
           ) : (
             <>
-              <Cell title="Your site" className="c-input">
+              <Cell title="Your site" className="c-input-start">
                 {phase === "extracting" ? (
                   <div className="cell-body">
                     <Flight label="Reading the site" />
@@ -284,10 +290,17 @@ export function App() {
                     onManual={(type) => { const useDemo = !!health?.demo; setDemo(useDemo); analyse({ project: { type, permanent_installations_allowed: "unknown" }, zones: [{ ...emptyZone(1), ...(type === "outdoor" ? { name: "Outdoor area", kind: "outdoor_area" as const, setting: "outdoor" as const } : {}) }], shared_support: [], missing: [], conflicts: [], notes: [] }, undefined, useDemo); }} />
                 )}
               </Cell>
-              <Cell title="Floor plan" className="c-model slab"><p className="waiting" style={{ color: "var(--slab-ink)", minHeight: "60vh" }}>The floor plan appears here once a site is added.</p></Cell>
-              <Cell title="Sports at a glance" className="c-ledger"><Waiting>Ratings for all seven sports appear here.</Waiting></Cell>
-              <Cell title="Recommendations" className="c-sugg"><Waiting>Two or three recommended combinations appear here.</Waiting></Cell>
-              <Cell title="Next steps" className="c-ask"><Waiting>Open questions and who to ask appear here.</Waiting></Cell>
+              {/* Before a site is added: how it works and the sports it is matched against, instead of empty result panels. */}
+              <section className="cell c-start" aria-label="How it works">
+                <div className="cell-head"><h2>How it works</h2></div>
+                <ol className="steps">
+                  <li><span className="step-no">1</span><div><strong>Describe or upload</strong><p>Type a few lines about the hall or site, or add its plans and fact sheets. Rough numbers are fine.</p></div></li>
+                  <li><span className="step-no">2</span><div><strong>We check the requirements</strong><p>Size, ceiling height, floor and setting are compared with the requirements of the seven federations.</p></div></li>
+                  <li><span className="step-no">3</span><div><strong>See what fits</strong><p>A floor plan in 2D and 3D, recommended combinations, open questions, and a report to download.</p></div></li>
+                </ol>
+                <h3 className="lineup-title">Matched against seven precision sports</h3>
+                <ul className="lineup">{data.config.sport_order.filter((c) => data.sports[c]).map((c) => <li key={c}><Swatch code={c} />{data.sports[c]!.name}</li>)}</ul>
+              </section>
             </>
           )}
         </main>
