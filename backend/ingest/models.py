@@ -3,10 +3,11 @@
     PDF / image files ──► text₁[]   (user input + extracted PDF text)
                      └──► images₁[] (page renders, embedded images, image files; base64)
 
-    for each image in images₁:  is it a plan/drawing of the site? → keep or drop (not read here)
+    for each image in images₁:  is it a plan? → read its spaces (names, printed sizes, sport use)
     for each PDF page text:     keep only passages with site facts (verbatim, verified)
 
-    ParsedBundle(text = user text + important passages, images = images₂ ⊆ images₁)
+    ParsedBundle(text = user text + important passages, plans = spaces read from plans,
+                 images = images₂ ⊆ images₁)
 """
 
 from __future__ import annotations
@@ -28,18 +29,73 @@ KEEP_IMAGE_TYPES: frozenset[str] = frozenset(
 )
 
 
-class ImageSelection(BaseModel):
-    """What the LLM returns per image: only a keep/drop decision."""
+class Box(BaseModel):
+    """Position on the image as fractions of its width/height (0..1, origin top-left)."""
+
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+
+
+class ScaleBar(BaseModel):
+    length_m: float = Field(description="Length the bar stands for, in metres (e.g. 10 for '10 meter').")
+    x0: float = Field(description="Bar start, fraction of image width")
+    y0: float = Field(description="Bar start, fraction of image height")
+    x1: float = Field(description="Bar end, fraction of image width")
+    y1: float = Field(description="Bar end, fraction of image height")
+
+
+SpaceKind = Literal[
+    "sports_hall", "hall", "large_room", "room", "outdoor_area", "support", "other",
+]
+
+
+class PlanSpace(BaseModel):
+    """One hall/room/area read from a plan. Numbers only if PRINTED on the plan."""
+
+    name: str = Field(description="Name exactly as printed (e.g. 'HALL B', 'IDROTTSHALL'), or a short "
+                                  "description if unlabelled (e.g. 'unlabelled large room, north').")
+    kind: SpaceKind
+    sport_candidate: bool = Field(description="True if the space looks usable for indoor/outdoor sport: "
+                                              "a sports hall, or a large open room/area without columns.")
+    sport_reason: str = Field(description="One short sentence why (not).")
+    setting: Literal["indoor", "outdoor", "unknown"]
+    length_m: float | None = Field(default=None, description="Only if printed (dimension label, schedule).")
+    width_m: float | None = Field(default=None, description="Only if printed.")
+    area_m2: float | None = Field(default=None, description="Only if printed (e.g. '228,6 m²' -> 228.6).")
+    ceiling_height_m: float | None = Field(default=None, description="Only if printed (takhöjd, undertak, RH).")
+    printed_labels: list[str] = Field(default_factory=list,
+                                      description="The labels the numbers come from, verbatim (e.g. 'LÄNGDMÅTT 42 M').")
+    obstacles: str | None = Field(default=None, description="Columns/pillars/inner walls drawn INSIDE the space, "
+                                                            "or 'no columns drawn'. Null if unclear.")
+    surface: str | None = Field(default=None, description="Floor/ground material only if printed.")
+    support_nearby: list[str] = Field(default_factory=list,
+                                      description="Labelled support rooms next to it (FRD, OMKL, WC, RWC, DUSCH).")
+    box: Box | None = Field(default=None, description="Tight box around the space's floor area (inner walls), "
+                                                      "as fractions of the image width/height.")
+
+
+class PlanReading(BaseModel):
+    """What the LLM returns per image: is it a plan, and the spaces on it."""
 
     image_type: ImageType
-    relevant: bool = Field(description="True only for plans/drawings of a site, area or building.")
-    reason: str = Field(description="One sentence: why it is (not) kept.")
+    is_plan: bool = Field(description="True for floor/site plans, building drawings, sections, plan maps.")
+    reason: str = Field(description="One short sentence.")
+    title: str | None = Field(default=None, description="Title block / plan name if printed.")
+    scale: str | None = Field(default=None, description="Printed scale text ('1:200', '10 meter'), else null.")
+    scale_bar: ScaleBar | None = Field(default=None, description="The drawn scale bar, if there is one.")
+    spaces: list[PlanSpace] = Field(default_factory=list)
+    other_facts: list[str] = Field(default_factory=list,
+                                   description="Other printed site facts, verbatim: entrances, lifts, ramps, "
+                                               "parking, 'utomhus', levels.")
 
 
+# Only what the sport requirements (data/center_p_requirements_v1.json) actually test or reason on.
 TextCategory = Literal[
-    "dimensions", "area", "ceiling_height", "surface", "obstacles", "rooms_spaces",
-    "spectators", "accessibility", "technical",  # lighting, ventilation, sound, rigging, power
-    "availability", "owner_operator", "parking_transport", "location", "planning_status", "other",
+    "setting", "dimensions", "area", "ceiling_height", "obstacles", "surface", "water_access",
+    "support_spaces", "accessibility", "ventilation", "sound_noise", "lighting", "power",
+    "spectators", "neighbours", "availability_use", "parking_transport", "alterations",
 ]
 
 
@@ -56,7 +112,7 @@ class PageTextSelection(BaseModel):
 
 
 class TextItem(BaseModel):
-    source_id: str | None = None       # S1, S2, ... (set for pdf_text; used as evidence reference)
+    source_id: str | None = None       # S1, S2, ... for pdf_text, U1 for the user's text
     source: Literal["user", "pdf_text"]
     text: str
     file: str | None = None
@@ -70,15 +126,14 @@ class TextItem(BaseModel):
 # Structured parameters per zone (place)
 # --------------------------------------------------------------------------- #
 FieldName = Literal[
-    # the 15 site criteria
-    "indoor_outdoor", "clear_length", "clear_width", "clear_activity_area", "clear_ceiling_height",
-    "surface", "safety_space_separation", "sound_noise", "lighting", "ventilation",
-    "accessibility", "installations_changeover", "storage_support_spaces", "spectators",
-    "times_season", "shared_functions",
-    # context
-    "gross_area", "columns_obstacles", "entrances", "loading_access", "rigging_load_capacity",
-    "power_supply", "parking", "public_transport", "owner_operator", "planning_status",
-    "alterations_possible", "water_access", "current_use", "location", "other",
+    # hard gates (site_card_schema): setting, size, ceiling, obstacles, water
+    "indoor_outdoor", "clear_length", "clear_width", "clear_activity_area", "gross_area",
+    "clear_ceiling_height", "columns_obstacles", "water_access",
+    # soft requirements ("reason" records)
+    "surface", "storage_support_spaces", "accessibility", "ventilation", "sound_noise",
+    "lighting", "power_supply", "spectators", "neighbours",
+    # use, sharing and access
+    "times_season", "current_use", "parking", "public_transport", "alterations_possible",
 ]
 ZoneKind = Literal["hall", "room", "outdoor_area", "building", "whole_site", "combined", "unassigned"]
 
@@ -126,7 +181,7 @@ class Fact(BaseModel):
     measurement_basis: str | None = None
     status: Literal["extracted_unconfirmed", "estimate", "conflicting"] = "extracted_unconfirmed"
     value_in_source: bool = Field(description="The number/value text was found in the cited passage(s).")
-    provenance: Literal["stated", "derived_from_drawing"] = "stated"
+    provenance: Literal["stated", "derived_from_drawing", "measured_from_drawing", "user_provided"] = "stated"
     evidence: list[Evidence]
     note: str | None = None
 
@@ -150,17 +205,30 @@ class ImageItem(BaseModel):
     height: int
     sha256: str
     data_b64: str = Field(repr=False)
-    selection: ImageSelection | None = None
+    reading: PlanReading | None = None
 
 
-class ImageReport(BaseModel):
-    """Plain-text report from the Image Parsing Agent for one kept plan/drawing."""
+class MeasuredSpace(BaseModel):
+    """Size measured in code from the plan (box in pixels x metres per pixel). Approximate."""
+
+    name: str
+    length_m: float
+    width_m: float
+    area_m2: float
+
+
+class PlanResult(BaseModel):
+    """A plan that was read: where it came from + what was read + what was measured."""
 
     image_id: str
     file: str
     page: int | None
-    image_type: str | None
-    report: str
+    reading: PlanReading
+    scale_method: str | None = None        # how metres-per-pixel was found, or None (no measuring)
+    scale_check: str | None = None         # e.g. "scale bar vs printed sizes: 3% apart"
+    low_resolution: bool = False           # original image was small: printed digits may be misread
+    rejected: list[str] = Field(default_factory=list)   # printed sizes that don't fit the drawing
+    measured: list[MeasuredSpace] = Field(default_factory=list)
 
 
 class DroppedImage(BaseModel):
@@ -182,6 +250,7 @@ class ParsedBundle(BaseModel):
     text: list[TextItem] = Field(default_factory=list)
     zones: list[Zone] = Field(default_factory=list)            # parameters per place
     images: list[ImageItem] = Field(default_factory=list)      # images₂ (selected)
-    image_reports: list[ImageReport] = Field(default_factory=list)
+    plans: list[PlanResult] = Field(default_factory=list)       # spaces read from plans
     dropped_images: list[DroppedImage] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    timings_s: dict[str, float] = Field(default_factory=dict)   # seconds per pipeline stage

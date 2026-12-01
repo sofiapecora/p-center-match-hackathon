@@ -19,6 +19,11 @@ def _mark_binary(node: object) -> None:
     if isinstance(node, dict):
         if node.get("type") == "string" and "contentMediaType" in node:
             node["format"] = "binary"
+        # `UploadFile | str` (str only to tolerate empty /docs fields) -> show as a plain file field
+        options = node.get("anyOf")
+        if isinstance(options, list) and any("contentMediaType" in o for o in options if isinstance(o, dict)):
+            node.pop("anyOf")
+            node.update({"type": "string", "format": "binary"})
         for v in node.values():
             _mark_binary(v)
     elif isinstance(node, list):
