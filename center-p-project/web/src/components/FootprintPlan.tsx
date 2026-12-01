@@ -5,16 +5,18 @@ import { useData } from "./common.tsx";
 const MARGIN = 14, STAND = 3;
 
 /** 2D floor fitting. Same engine result as the 3D model. */
-export function FootprintPlan({ result, slot }: { result: EngineResult; slot: number }) {
+export function FootprintPlan({ result, slot, width }: { result: EngineResult; slot: number; width?: number }) {
   const { data } = useData();
   // Draw at the container's real width so that labels stay readable on a phone.
   const wrap = useRef<HTMLDivElement>(null);
-  const [WIDTH, setWidth] = useState(760);
+  const [measured, setWidth] = useState(760);
+  const WIDTH = width ?? measured;
   useEffect(() => {
+    if (width) return; // a fixed width, e.g. in the printed report, which is hidden on screen
     const observer = new ResizeObserver(([entry]) => setWidth(Math.max(300, Math.floor(entry!.contentRect.width))));
     observer.observe(wrap.current!);
     return () => observer.disconnect();
-  }, []);
+  }, [width]);
   const zones = result.plan.halls.map((h) => result.zones.find((z) => z.id === h.zoneId)!);
   const k = (WIDTH - 2 * MARGIN) / Math.max(...zones.map((z) => z.L!));
   let y = 8;
@@ -43,7 +45,7 @@ export function FootprintPlan({ result, slot }: { result: EngineResult; slot: nu
           return (
             <g key={p.c}>
               <rect x={px} y={py} width={pw} height={ph} fill={`var(--${p.c}, var(--ink-2))`} fillOpacity={ifAllowed ? 0.08 : 0.24} stroke={`var(--${p.c}, var(--ink-2))`} strokeWidth="3" strokeDasharray={ifAllowed ? "8 5" : undefined} />
-              <text x={px + pw / 2} y={py + ph / 2 + (big ? -3 : 4)} fontSize={big ? 15 : 13} fontWeight="600" textAnchor="middle">{big ? name : p.c}</text>
+              <text x={px + pw / 2} y={py + ph / 2 + (big ? -3 : 4)} fontSize={big ? 15 : 13} fontWeight="600" textAnchor="middle">{big ? name : name.split(" ")[0]}</text>
               {big && <text x={px + pw / 2} y={py + ph / 2 + 16} fontSize="12" textAnchor="middle">{p.l} × {p.w} m{ifAllowed ? " · if allowed" : ""}</text>}
             </g>
           );

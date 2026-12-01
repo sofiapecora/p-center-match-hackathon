@@ -5,6 +5,13 @@ import { LocationPicker } from "./LocationPicker.tsx";
 
 export interface UploadRequest { files: File[]; text: string; location: { lat: number; lng: number } | null; permanent: PermanentAllowed; projectType: Project["type"] }
 
+const ACCEPT = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+const EXAMPLES: [string, string][] = [
+  ["Old warehouse", "A former warehouse, 40 by 20 metres, clear ceiling about 7 m, concrete floor, no columns. Next to a school and a bus stop."],
+  ["School sports hall", "A school sports hall, 42 by 21 metres, ceiling 9 m, sprung sports floor, fixed stands along one long side. Free in the evenings."],
+  ["L-shaped hall", "An L-shaped hall: 40 by 20 metres with a 15 by 10 metre corner cut out, ceiling 6 m, concrete floor."],
+];
+
 export const PROJECT_TYPES: [Project["type"], string][] = [
   ["existing_hall", "Existing hall"], ["conversion", "Conversion"], ["renovation", "Renovation"], ["new_build", "New build"], ["outdoor", "Outdoor site"],
 ];
@@ -19,6 +26,13 @@ export function InputRail({ busy, canRead, planReader, onRead, onManual, onSampl
   const [placeNote, setPlaceNote] = useState("");
   const [type, setType] = useState<Project["type"]>("existing_hall");
   const [permanent, setPermanent] = useState<PermanentAllowed>("unknown");
+  const [over, setOver] = useState(false);
+  const [hint, setHint] = useState("");
+  const addFiles = (list: FileList | File[]) => {
+    const ok = [...list].filter((f) => ACCEPT.includes(f.type));
+    setFiles((prev) => [...prev, ...ok].slice(0, 5));
+    setHint(ok.length < [...list].length ? "Only PDF, PNG, JPEG and WebP files can be read." : "");
+  };
   const location = place.trim() ? parseLocation(place) : null;
   const hasInput = files.length > 0 || !!text.trim() || (planReader && !!location);
 
@@ -31,41 +45,68 @@ export function InputRail({ busy, canRead, planReader, onRead, onManual, onSampl
     );
   };
 
+  const submit = () => {
+    if (!hasInput) { setHint(planReader ? "Describe the site, add a file or pick a location first, or try an example below." : "Describe the site or add a file first, or try an example below."); return; }
+    if (!canRead) { setHint("Reading text and files is not available right now. Enter the size by hand instead."); return; }
+    setHint("");
+    onRead({ files, text, location, permanent, projectType: type });
+  };
   return (
     <div className="cell-body stack">
-      <button type="button" className="primary" onClick={onSample} disabled={busy}>Load Fyrishov sample</button>
-      <label className="field">Project type
-        <select value={type} onChange={(e) => setType(e.target.value as Project["type"])}>
-          {PROJECT_TYPES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-        </select>
-      </label>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); onRead({ files, text, location, permanent, projectType: type }); }}>
-        <label className="field">Plans, fact sheets, photos (PDF, PNG, JPEG, WebP; up to 5)
-          <input type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFiles([...(e.target.files ?? [])].slice(0, 5))} />
+      <p className="small dim">Describe a hall or site, or upload its plans or fact sheet. It is checked against the seven precision sports in Center P.</p>
+      <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <label className="field">Describe the site
+          <textarea value={text} maxLength={5000} onChange={(e) => { setText(e.target.value); setHint(""); }} placeholder="A former warehouse, 30 by 18 metres, ceiling about 6 m, concrete floor" />
         </label>
-        <label className="field">Or describe the site
-          <textarea value={text} maxLength={5000} onChange={(e) => setText(e.target.value)} placeholder="A former warehouse, 30 by 18 metres, ceiling about 6 m, concrete floor" />
+        <div className="chips" role="group" aria-label="Fill in an example description">
+          <span className="small dim">Try:</span>
+          {EXAMPLES.map(([label, example]) => <button key={label} type="button" className="chip" onClick={() => { setText(example); setHint(""); }}>{label}</button>)}
+        </div>
+        {/* A drop area that matches the design; the native file input stays inside it for keyboards and screen readers. */}
+        <label className={`dropzone${over ? " over" : ""}`}
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+          onDrop={(e) => { e.preventDefault(); setOver(false); addFiles(e.dataTransfer.files); }}>
+          <input type="file" multiple accept={ACCEPT.join(",")} className="sr-only" onChange={(e) => { addFiles(e.target.files ?? []); e.target.value = ""; }} />
+          <strong>Drop plans or fact sheets here</strong>
+          <span>or <u>browse</u> · PDF, PNG, JPEG or WebP, up to 5 files</span>
         </label>
-        <div className="field"><span className="small dim">Location (optional)</span>
-          <LocationPicker value={location} onChange={(v) => { setPlace(`${v.lat}, ${v.lng}`); setPlaceNote(""); }} />
-        </div>
-        <label className="field">Coordinates or map link
-          <input value={place} onChange={(e) => { setPlace(e.target.value); setPlaceNote(""); }} placeholder="59.8586, 17.6389" />
-        </label>
-        {place.trim() && !location && <p className="small">Not readable as coordinates or a full Google Maps or OpenStreetMap link.</p>}
-        {placeNote && <p className="small" role="status">{placeNote}</p>}
-        <div className="row">
-          <button type="button" onClick={locate}>Use my location</button>
-          {place && <button type="button" onClick={() => { setPlace(""); setPlaceNote(""); }}>Clear location</button>}
-        </div>
-        <div className="field"><span className="small dim">Permanent installations allowed?</span>
-          <Segmented label="Permanent installations allowed" value={permanent} onChange={setPermanent} options={[["yes", "Yes"], ["unknown", "Unknown"], ["no", "No"]]} />
-        </div>
-        <button type="submit" disabled={busy || !canRead || !hasInput}>{files.length || text.trim() || !location ? "Read files and text" : "Read the location"}</button>
-        {!canRead && <p className="small">No API key on the server, so files cannot be read. Add one to .env, type the dimensions, or use demo data.</p>}
+        {files.length > 0 && (
+          <ul className="file-list">{files.map((f, i) => (
+            <li key={`${f.name}-${i}`}><span>{f.name}</span><button type="button" className="sd-edit" onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}>Remove</button></li>
+          ))}</ul>
+        )}
+        <details className="sd-more">
+          <summary>More options</summary>
+          <div className="stack" style={{ marginTop: 8 }}>
+            <label className="field">Project type
+              <select value={type} onChange={(e) => setType(e.target.value as Project["type"])}>
+                {PROJECT_TYPES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+              </select>
+            </label>
+            <div className="field"><span className="small dim">Location (optional)</span>
+              <LocationPicker value={location} onChange={(v) => { setPlace(`${v.lat}, ${v.lng}`); setPlaceNote(""); }} />
+            </div>
+            <label className="field">Location (coordinates or a map link)
+              <input value={place} onChange={(e) => { setPlace(e.target.value); setPlaceNote(""); }} placeholder="59.8586, 17.6389" />
+            </label>
+            {place.trim() && !location && <p className="small">Not readable as coordinates or a full map link.</p>}
+            {placeNote && <p className="small" role="status">{placeNote}</p>}
+            <div className="row">
+              <button type="button" className="sd-edit" onClick={locate}>Use my location</button>
+              {place && <button type="button" className="sd-edit" onClick={() => { setPlace(""); setPlaceNote(""); }}>Clear location</button>}
+            </div>
+            <div className="field"><span className="small dim">Permanent installations allowed?</span>
+              <Segmented label="Permanent installations allowed" value={permanent} onChange={setPermanent} options={[["yes", "Yes"], ["unknown", "Unknown"], ["no", "No"]]} />
+            </div>
+          </div>
+        </details>
+        <button type="submit" className="primary" disabled={busy}>Analyse site</button>
+        {hint && <p className="small hint" role="status">{hint}</p>}
       </form>
-      <button type="button" onClick={() => onManual(type)} disabled={busy}>Type dimensions by hand</button>
-      <button type="button" onClick={onDemo} disabled={busy}>Use demo data</button>
+      <div className="start-links">
+        <button type="button" className="sd-edit" onClick={onSample} disabled={busy}>See an example</button>
+        <button type="button" className="sd-edit" onClick={() => onManual(type)} disabled={busy}>Enter the size by hand</button>
+      </div>
     </div>
   );
 }

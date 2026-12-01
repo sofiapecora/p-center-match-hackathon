@@ -5,13 +5,16 @@ import { InputRail, type UploadRequest } from "./components/InputRail.tsx";
 import { SiteData, acceptAll, setZoneField, parseField } from "./components/SiteCardEditor.tsx";
 import { ModelCell } from "./components/ModelCell.tsx";
 import { Ledger, Questions, Reasons, Suggestions, type ChatState, type ExplainState } from "./components/Results.tsx";
-import { Cell, DataContext, Flight, Waiting } from "./components/common.tsx";
+import { Cell, DataContext, Flight, Swatch } from "./components/common.tsx";
 import { Banner } from "./brand/Banner.tsx";
+import { Report } from "./components/Report.tsx";
 
 type Phase = "empty" | "extracting" | "editing" | "results";
 interface Failure { stage: string; message: string; retry(): void }
 const NO_EXPLANATION: ExplainState = { running: false, progress: [], draft: "", done: null, stale: false };
 const NO_CHAT: ChatState = { turns: [], patches: [], busy: false, error: "" };
+const LIMITS = "All requirement values are preliminary unless a federation has verified them. The sharing table and some footprints are team estimates. Shooting ceiling, lighting and ventilation numbers and the indoor Ultimate ceiling are missing from the data. Floor fitting covers indoor spaces with a known length and width or a drawn outline, on a 0.5 m grid; columns, doors and outdoor layouts are not modelled. Floor-plan reading depends on printed dimensions: check every value read from a file, especially those flagged as low confidence, and edit it under Your site.";
+const FRIENDLY_STAGE: Record<string, string> = { extract: "reading your files", explain: "writing the recommendations", "load sample": "loading the example" };
 const FOOTER = "Screening support based on preliminary federation requirements. Confirm with the federation contacts before any decision.";
 
 /** The model first shows every sport that appears in the three leading suggestions. */
@@ -152,6 +155,16 @@ export function App() {
     if (patch.permanentAllowed || patch.format) { next.enabledSports = shownSports(analyze(site, data, next, judgements)); changed(); }
     setOptions(next);
   };
+  /** Put one recommendation's sports on the model, starting from the first time slot. */
+  const showOnModel = (sports: string[]) => { changeOptions({ enabledSports: sports }); setSlot(0); setFocus(sports[0]!); };
+  // When new recommendations arrive, the model shows Option 1, so the open tab and the model match.
+  const firstOption = explain.done?.result.suggestions[0]?.sports.join();
+  useEffect(() => {
+    if (!firstOption) return;
+    const sports = firstOption.split(",");
+    setOptions((o) => o && { ...o, enabledSports: sports }); setSlot(0); setFocus(sports[0]!);
+  }, [explain.done]);
+
   const focusSport = (code: string) => {
     // The full requirement checks for a sport open in a side panel instead of a table at the bottom of the page.
     setFocus(code);
@@ -220,30 +233,44 @@ export function App() {
       <Banner />
       <div className="sheet">
         <header className="title-block">
-          <div className="head"><h1>Site screening</h1></div>
-          <div className="wide"><span className="k">Project · site</span><span className="v">{project?.name ?? "no site loaded"}{project?.municipality ? ` · ${project.municipality}` : ""}</span></div>
-          <div><span className="k">Sheet</span><span className="v">1/1</span></div>
-          <div><span className="k">Date</span><span className="v">{new Date().toISOString().slice(0, 10)}</span></div>
-          <div><span className="k">Data</span><span className="v">{data.version}</span></div>
-          {demo ? <div className="demo" data-testid="demo-tag"><span className="k">Mode</span><span className="v">DEMO DATA</span></div> : <div><span className="k">Status</span><span className="v">PRELIMINARY</span></div>}
+          <div className="head">
+            <h1>Site screening</h1>
+            {phase === "results" && result && (
+              <button type="button" className="primary report-btn" disabled={explain.running} onClick={() => {
+                // The PDF gets a useful file name from the page title.
+                const before = document.title;
+                document.title = `Center P screening – ${confirmed?.project.name ?? "site"}`;
+                window.addEventListener("afterprint", () => { document.title = before; }, { once: true });
+                window.print();
+              }}>Download report (PDF)</button>
+            )}
+          </div>
+          {phase !== "results" && <p className="promise">Find out which precision sports could fit your hall, and how.</p>}
+          {phase === "results" && (
+            // One quiet line under the title; a site without a name is called by its spaces.
+            <p className="meta-line">
+              <span>{project?.name || (site ?? draft)?.zones.map((z) => z.name).join(", ") || "Unnamed site"}{project?.municipality && !project.name?.includes(project.municipality) ? `, ${project.municipality}` : ""}</span>
+              <span>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span>
+              {demo ? <span data-testid="demo-tag">Example data</span> : <span>Preliminary screening</span>}
+            </p>
+          )}
         </header>
         <main className="grid" id="content">
           {failure && (
             <div className="cell c-wide cell-body"><div className="error-box" role="alert">
-              <p><strong>The {failure.stage} step failed.</strong> {failure.message}</p>
+              <p><strong>Something went wrong while {FRIENDLY_STAGE[failure.stage] ?? "working"}.</strong> Please try again.</p>
               <div className="row">
                 <button type="button" onClick={failure.retry}>Retry</button>
-                <button type="button" onClick={() => { setFailure(null); if (failure.stage === "explain" && confirmed && options && /fyrishov/i.test(confirmed.project.name ?? "")) { setDemo(true); writeSuggestions(confirmed, options, undefined, true); setJudgements(undefined); } else read(null, true); }}>Use demo data</button>
+                <button type="button" onClick={() => { setFailure(null); if (failure.stage === "explain" && confirmed && options && /fyrishov/i.test(confirmed.project.name ?? "")) { setDemo(true); writeSuggestions(confirmed, options, undefined, true); setJudgements(undefined); } else loadSample(); }}>Show the example instead</button>
               </div>
             </div></div>
           )}
 
           {phase === "results" && result && site && options ? (
             <>
-              <Cell n="01" title="Input" className="c-input">
+              <Cell title="Your site" className="c-input">
                 <div className="cell-body stack">
                   {dirty && <p className="tag">what-if values shown</p>}
-                  {judgeNote && <p className="small" role="status">{judgeNote}</p>}
                   <SiteData card={confirmed!} onChange={(card, field) => analyse(card, field === "permanent_installations_allowed" ? { format: options.format } : { format: options.format, permanentAllowed: options.permanentAllowed })} />
                   <button type="button" onClick={reset}>New site</button>
                 </div>
@@ -252,21 +279,21 @@ export function App() {
                 onSlot={setSlot} onView={setView} onOptions={changeOptions} onSlide={slide} onFocusSport={focusSport}
                 onReset={() => { setSite(structuredClone(confirmed!)); setExplain((s) => ({ ...s, stale: false })); }} />
               <Ledger result={result} focus={focus} onFocus={focusSport} onToggle={(c, on) => changeOptions({ enabledSports: on ? [...options.enabledSports, c] : options.enabledSports.filter((x) => x !== c) })} />
-              <Suggestions result={result} explain={explain} selected={selected} onSelect={setSelected}
-                onShow={(sports) => { changeOptions({ enabledSports: sports }); setSlot(0); setFocus(sports[0]!); }}
+              <Suggestions result={result} explain={explain} selected={selected}
+                onSelect={(i) => { setSelected(i); const s = explain.done?.result.suggestions[i]; if (s) showOnModel(s.sports); }}
+                onShow={showOnModel}
                 onRewrite={() => { run.current++; writeSuggestions(site, options, judgements, demo); }} />
               <Questions explanation={explain.done?.result ?? null} site={site} chat={chat} canAsk={!!health?.hasKey && !demo}
-                askNote={demo ? "Follow-up questions are off in demo mode. Use the controls in 02 to see the checks run again." : "Follow-up questions need an API key on the server. The controls in 02 still re-run the checks."}
+                askNote={demo ? "Questions are not available for the example site." : "Questions are not available right now. You can still change the site details and see the results update."}
                 onAsk={ask} onPatch={applyPatch} onDismiss={(p) => setChat((c) => ({ ...c, patches: c.patches.filter((x) => x !== p) }))} />
             </>
           ) : (
             <>
-              <Cell n="01" title="Input" className="c-input">
+              <Cell title="Your site" className="c-input-start">
                 {phase === "extracting" ? (
                   <div className="cell-body">
                     <Flight label="Reading the site" />
-                    <ol className="progress" aria-live="polite">{progress.map((p, i) => <li key={i}><span>{(p.at / 1000).toFixed(1)} s</span><span>{p.message}</span></li>)}</ol>
-                    <p className="small dim">Reading…</p>
+                    <p className="small dim" aria-live="polite">Reading your documents…</p>
                     <button type="button" onClick={reset}>Cancel</button>
                   </div>
                 ) : (
@@ -274,10 +301,17 @@ export function App() {
                     onManual={(type) => { const useDemo = !!health?.demo; setDemo(useDemo); analyse({ project: { type, permanent_installations_allowed: "unknown" }, zones: [{ ...emptyZone(1), ...(type === "outdoor" ? { name: "Outdoor area", kind: "outdoor_area" as const, setting: "outdoor" as const } : {}) }], shared_support: [], missing: [], conflicts: [], notes: [] }, undefined, useDemo); }} />
                 )}
               </Cell>
-              <Cell n="02" title="Model" className="c-model slab"><p className="waiting" style={{ color: "var(--slab-ink)", minHeight: "60vh" }}>waiting for site</p></Cell>
-              <Cell n="03" title="Ledger" className="c-ledger"><Waiting /></Cell>
-              <Cell n="04" title="Suggestions" className="c-sugg"><Waiting /></Cell>
-              <Cell n="05" title="Find out next / ask" className="c-ask"><Waiting /></Cell>
+              {/* Before a site is added: how it works and the sports it is matched against, instead of empty result panels. */}
+              <section className="cell c-start" aria-label="How it works">
+                <div className="cell-head"><h2>How it works</h2></div>
+                <ol className="steps">
+                  <li><span className="step-no">1</span><div><strong>Describe or upload</strong><p>Type a few lines about the hall or site, or add its plans and fact sheets. Rough numbers are fine.</p></div></li>
+                  <li><span className="step-no">2</span><div><strong>We check the requirements</strong><p>Size, ceiling height, floor and setting are compared with the requirements of the seven federations.</p></div></li>
+                  <li><span className="step-no">3</span><div><strong>See what fits</strong><p>A floor plan in 2D and 3D, recommended combinations, open questions, and a report to download.</p></div></li>
+                </ol>
+                <h3 className="lineup-title">Matched against seven precision sports</h3>
+                <ul className="lineup">{data.config.sport_order.filter((c) => data.sports[c]).map((c) => <li key={c}><Swatch code={c} />{data.sports[c]!.name}</li>)}</ul>
+              </section>
             </>
           )}
         </main>
@@ -285,14 +319,15 @@ export function App() {
           <p>{FOOTER}</p>
           <details>
             <summary>Limits of this screening</summary>
-            <p>All requirement values are preliminary unless a record says federation_verified. The sharing table and some footprints are team estimates. Shooting ceiling, lighting and ventilation numbers and the indoor Ultimate ceiling are missing from the data. Floor fitting covers indoor spaces with a known length and width or a drawn outline, on a 0.5 m grid; columns, doors and outdoor layouts are not modelled. Floor-plan reading depends on printed dimensions: check every value read from a file, especially those flagged as low confidence, and edit it in 01.</p>
+            <p>{LIMITS}</p>
           </details>
         </footer>
       </div>
+      {phase === "results" && result && confirmed && <Report result={result} site={confirmed} explanation={explain.done?.result ?? null} disclaimer={FOOTER} limits={LIMITS} />}
       {reasonsOpen && result && phase === "results" && (
         <>
           <div className="scrim" onClick={() => setReasonsOpen(false)} />
-          <aside className="drawer drawer-wide drawer-reasons" role="dialog" aria-modal="true" aria-label={`Reasons: ${data.sports[focus]?.name ?? focus}`}>
+          <aside className="drawer drawer-wide drawer-reasons" role="dialog" aria-modal="true" aria-label={`Details: ${data.sports[focus]?.name ?? focus}`}>
             <div className="row" style={{ justifyContent: "flex-end" }}><button type="button" id="reasons-close" onClick={() => setReasonsOpen(false)}>Close</button></div>
             <Reasons result={result} focus={focus} />
           </aside>

@@ -81,14 +81,14 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
   const label = result.fitting ? describePlan(result, slot, name, slotNames[slot] ?? "") : "";
 
   return (
-    <Cell n="02" title="Model" className="c-model slab" aside={result.fitting ? <Segmented label="View" value={view} onChange={(v) => { stopTour(); onView(v); }} options={[["3d", "3D"], ["plan", "2D plan"]]} /> : undefined}>
+    <Cell title="Floor plan" className="c-model slab" aside={result.fitting ? <Segmented label="View" value={view} onChange={(v) => { stopTour(); onView(v); }} options={[["3d", "3D"], ["plan", "2D plan"]]} /> : undefined}>
       {!result.fitting ? (
         <div className="cell-body">
           {result.zones.every((z) => z.setting === "outdoor" || z.kind === "outdoor_area") ? (
             <p><strong>No floor fitting for this site.</strong> Outdoor areas are checked against the requirements, but not laid out. The verdicts, reasons and suggestions below still apply.</p>
           ) : (
             <>
-              <p><strong>No floor to fit sports on yet.</strong> The size of the space is not known. Draw its shape (any shape, not only rectangles) or type its length and width in 01 Input, and the model appears here.</p>
+              <p><strong>No floor to fit sports on yet.</strong> The size of the space is not known. Draw its shape (any shape, not only rectangles) or type its length and width under Your site, and the plan appears here.</p>
               <button type="button" className="primary" onClick={() => window.dispatchEvent(new CustomEvent("cpm:draw-shape", { detail: result.zones.find((z) => z.setting !== "outdoor" && z.kind !== "outdoor_area")?.id }))}>Draw the shape</button>
             </>
           )}
@@ -98,13 +98,21 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
           <div className="slab-section">
             <Segmented label="Time slot" value={slot} onChange={(s) => { stopTour(); onSlot(s); }} options={slotNames.map((n, i) => [i, n])} />
             {show3d && (
-              <div className="tabs" role="group" aria-label="Camera">
-                <button type="button" onClick={() => { stopTour(); stage.current?.go("overview"); }}>Overview</button>
-                <button type="button" onClick={() => { stopTour(); stage.current?.go("top"); }}>Top view</button>
-                {scene.zones.map((z, i) => <button key={z.id} type="button" onClick={() => { stopTour(); stage.current?.go(`inside:${i}`); }}>Inside {z.name}</button>)}
-                {scene.zones.map((z, i) => z.standSides > 0 && <button key={`s${z.id}`} type="button" onClick={() => { stopTour(); stage.current?.go(`stands:${i}`); }}>Stands {z.name}</button>)}
-                <button type="button" aria-pressed={auto} onClick={() => stage.current?.setAuto(!auto)}>Auto-rotate</button>
-                <button type="button" aria-pressed={touring} onClick={playTour}>{touring ? "Stop tour" : "Play tour"}</button>
+              <div className="row camera-row">
+                {/* One view menu instead of a row of camera buttons. */}
+                <label className="field">View
+                  <select value="" onChange={(e) => { stopTour(); if (e.target.value) stage.current?.go(e.target.value); e.target.value = ""; }}>
+                    <option value="">Choose a view…</option>
+                    <option value="overview">Overview</option>
+                    <option value="top">From above</option>
+                    {scene.zones.map((z, i) => <option key={z.id} value={`inside:${i}`}>Inside {z.name}</option>)}
+                    {scene.zones.map((z, i) => z.standSides > 0 && <option key={`s${z.id}`} value={`stands:${i}`}>From the stands, {z.name}</option>)}
+                  </select>
+                </label>
+                <div className="tabs" role="group" aria-label="Camera">
+                  <button type="button" aria-pressed={auto} onClick={() => stage.current?.setAuto(!auto)}>Rotate</button>
+                  <button type="button" aria-pressed={touring} onClick={playTour}>{touring ? "Stop tour" : "Play tour"}</button>
+                </div>
               </div>
             )}
           </div>
@@ -119,10 +127,10 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
         </>
       )}
       <details className="slab-section try" open={dirty}>
-        <summary>Try changes: ceiling, size, permanent installations, formats</summary>
+        <summary>What if… (ceiling, size, permanent installations, formats)</summary>
         {active && (
           <>
-            <label className="field">Change a site value (what-if)
+            <label className="field">Try a different value
               <select value={active.id} onChange={(e) => setParam(e.target.value)}>
                 {params.map((p) => <option key={p.id} value={p.id}>{p.zone.name} {p.label}</option>)}
               </select>
@@ -162,7 +170,7 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
       )}
       {result.fitting && (
         <details className="slab-section">
-          <summary>Legend and weekly use</summary>
+          <summary>How to read the plan, and weekly use</summary>
           <p className="small">Dashed floor outline: the space a sport needs. See-through equipment: a fixed installation that depends on the owner's permission. Record sizes are used for billiard tables, lamp height, shooter width, minigolf lanes and boule pistes. Arrows, casting arcs, minigolf obstacles, people, the 18 m archery distance and ball sizes are illustrative. A red line or arc is above the ceiling.</p>
           <div className="table-wrap" style={{ color: "var(--ink)", background: "var(--paper-3)" }}>
             <table>
