@@ -155,6 +155,16 @@ export function App() {
     if (patch.permanentAllowed || patch.format) { next.enabledSports = shownSports(analyze(site, data, next, judgements)); changed(); }
     setOptions(next);
   };
+  /** Put one recommendation's sports on the model, starting from the first time slot. */
+  const showOnModel = (sports: string[]) => { changeOptions({ enabledSports: sports }); setSlot(0); setFocus(sports[0]!); };
+  // When new recommendations arrive, the model shows Option 1, so the open tab and the model match.
+  const firstOption = explain.done?.result.suggestions[0]?.sports.join();
+  useEffect(() => {
+    if (!firstOption) return;
+    const sports = firstOption.split(",");
+    setOptions((o) => o && { ...o, enabledSports: sports }); setSlot(0); setFocus(sports[0]!);
+  }, [explain.done]);
+
   const focusSport = (code: string) => {
     // The full requirement checks for a sport open in a side panel instead of a table at the bottom of the page.
     setFocus(code);
@@ -269,8 +279,9 @@ export function App() {
                 onSlot={setSlot} onView={setView} onOptions={changeOptions} onSlide={slide} onFocusSport={focusSport}
                 onReset={() => { setSite(structuredClone(confirmed!)); setExplain((s) => ({ ...s, stale: false })); }} />
               <Ledger result={result} focus={focus} onFocus={focusSport} onToggle={(c, on) => changeOptions({ enabledSports: on ? [...options.enabledSports, c] : options.enabledSports.filter((x) => x !== c) })} />
-              <Suggestions result={result} explain={explain} selected={selected} onSelect={setSelected}
-                onShow={(sports) => { changeOptions({ enabledSports: sports }); setSlot(0); setFocus(sports[0]!); }}
+              <Suggestions result={result} explain={explain} selected={selected}
+                onSelect={(i) => { setSelected(i); const s = explain.done?.result.suggestions[i]; if (s) showOnModel(s.sports); }}
+                onShow={showOnModel}
                 onRewrite={() => { run.current++; writeSuggestions(site, options, judgements, demo); }} />
               <Questions explanation={explain.done?.result ?? null} site={site} chat={chat} canAsk={!!health?.hasKey && !demo}
                 askNote={demo ? "Questions are not available for the example site." : "Questions are not available right now. You can still change the site details and see the results update."}

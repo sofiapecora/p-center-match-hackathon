@@ -1,5 +1,5 @@
 /* Cells 03 to 06: ledger, suggestions, questions and follow-up, reasons. */
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { VERDICT_LABEL, assess, makeContext, pairOf, variantOf, type EngineResult, type ExplainResult, type SitePatch, type SiteCard, type Suggestion } from "@cpm/shared";
 import type { ExplainDone } from "../api.ts";
 import { Cell, Cited, Flight, Rid, Stamp, Swatch, useData } from "./common.tsx";
@@ -64,7 +64,9 @@ export function Suggestions({ result, explain, selected, onSelect, onShow, onRew
             {s.headline !== s.sports.map((c) => data.sports[c]?.name ?? c).join(" + ") && <p><Cited text={s.headline} /></p>}
             <div className="row">
               {s.sports.map((c) => result.perSport[c] && <span key={c} className="verdict-pair"><Swatch code={c} /><span className="small">{data.sports[c]?.name ?? c}</span> <Stamp verdict={result.perSport[c]!.verdict} /></span>)}
-              <button type="button" onClick={() => onShow(s.sports)}>Show on model</button>
+              {[...result.options.enabledSports].sort().join() === [...s.sports].sort().join()
+                ? <span className="small dim">Shown on the model</span>
+                : <button type="button" onClick={() => onShow(s.sports)}>Show on model</button>}
             </div>
             <p className="small dim">Based on preliminary federation figures; confirm with the federations before deciding.{candidate?.conditionalPairs ? ` ${candidate.conditionalPairs === 1 ? "One sharing arrangement" : `${candidate.conditionalPairs} sharing arrangements`} still to confirm.` : ""}</p>
             <SuggestionLists key={s.sports.join("+")} s={s} />
@@ -110,31 +112,111 @@ export function Questions({ explanation, site, chat, canAsk, askNote, onAsk, onP
   onAsk(q: string): void; onPatch(p: SitePatch): void; onDismiss(p: SitePatch): void;
 }) {
   const [question, setQuestion] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const thread = useRef<HTMLDivElement>(null);
   const zoneName = (id: string | null) => site.zones.find((z) => z.id === id)?.name ?? "Project";
+  const open = explanation?.site_questions ?? [];
+  const started = chat.turns.length > 0;
+
+  // Keep the newest message in view, inside the thread only (the page itself does not jump).
+  useEffect(() => {
+    const el = thread.current;
+    if (el && started) el.scrollTop = el.scrollHeight;
+  }, [chat.turns.length, chat.patches.length, chat.busy, chat.error, started]);
+
+  const send = (text: string) => {
+    const q = text.trim();
+    if (!q || !canAsk || chat.busy) return;
+    onAsk(q);
+    setQuestion("");
+  };
+  /** Put a reply to one of the open questions in the box, so the user only types the answer. */
+  const answer = (q: string) => {
+    setQuestion(`About "${q.replace(/\?$/, "")}": `);
+    requestAnimationFrame(() => { const el = box.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+  };
+  const starters = [
+    open.length ? "Which open question matters most?" : null,
+    "Explain the result in plain words",
+    "What would let more sports fit?",
+  ].filter((x): x is string => !!x);
+
   return (
     <Cell title="Next steps" className="c-ask">
-      <div className="cell-body">
-        <h4>Questions that could change the result</h4>
-        <ul>{(explanation?.site_questions ?? []).map((q) => <li key={q.question}><Cited text={q.question} /> <span className="small dim"><Cited text={q.why_it_matters} />{q.could_change.length ? ` Affects: ${q.could_change.join(", ")}.` : ""}</span></li>)}</ul>
-        {site.missing.length > 0 && <><h4>Not found in your documents</h4><ul>{site.missing.map((m) => <li key={m}>{m}</li>)}</ul></>}
-        <h4>Ask a question</h4>
-        <div className="chat" aria-live="polite">
-          {chat.turns.map((t, i) => <div key={i} className={t.role}><span className="mono small">{t.role === "user" ? "You" : "Answer"}: </span><Cited text={t.content} /></div>)}
-          {chat.patches.map((p) => (
-            <div key={`${p.zoneId}.${p.field}`} className="patch">
-              <p>Suggested update: <strong>{zoneName(p.zoneId)}, {FIELD_LABEL[p.field] ?? p.field}: {p.value}</strong></p>
-              <div className="row"><button type="button" className="primary" onClick={() => onPatch(p)}>Apply</button><button type="button" onClick={() => onDismiss(p)}>Discard</button></div>
+      <div className="cell-body convo">
+        <div className="convo-head">
+          <span className="convo-mark" aria-hidden="true">CP</span>
+          <div>
+            <strong>Center P Match assistant</strong>
+            <span className="small dim">{chat.busy ? "Thinking…" : canAsk ? "Ask me anything about this site" : "Read-only for now"}</span>
+          </div>
+        </div>
+
+        <div className="convo-thread" ref={thread} role="log" aria-live="polite" aria-label="Conversation about this site">
+          <div className="msg bot">
+            {open.length > 0 ? (
+              <>
+                <p>I've checked your site against the federation requirements. Before you decide, {open.length === 1 ? "one thing" : `${open.length} things`} could still change the result:</p>
+                <ol className="convo-open">
+                  {open.map((q) => (
+                    <li key={q.question}>
+                      <Cited text={q.question} />
+                      <span className="small dim"> <Cited text={q.why_it_matters} />{q.could_change.length ? ` Affects ${q.could_change.join(", ")}.` : ""}</span>
+                      {canAsk && <button type="button" className="convo-answer" onClick={() => answer(q.question)}>I know this</button>}
+                    </li>
+                  ))}
+                </ol>
+              </>
+            ) : (
+              <p>I've checked your site against the federation requirements. Nothing open is likely to change the result right now.</p>
+            )}
+          </div>
+
+          {site.missing.length > 0 && (
+            <div className="msg bot">
+              <p>I also couldn't find these in your documents:</p>
+              <ul>{site.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+              <p>If you know any of them, just tell me and I'll update the site.</p>
+            </div>
+          )}
+
+          {!started && canAsk && (
+            <div className="convo-chips" role="group" aria-label="Suggested questions">
+              {starters.map((s) => <button key={s} type="button" onClick={() => send(s)} disabled={chat.busy}>{s}</button>)}
+            </div>
+          )}
+
+          {chat.turns.map((t, i) => (
+            <div key={i} className={`msg ${t.role === "user" ? "me" : "bot"}`}>
+              <span className="sr-only">{t.role === "user" ? "You: " : "Assistant: "}</span>
+              <p><Cited text={t.content} /></p>
+              {t.role === "assistant" && t.checked && <span className="convo-tag">Checked against the records</span>}
             </div>
           ))}
+
+          {chat.patches.map((p) => (
+            <div key={`${p.zoneId}.${p.field}`} className="msg bot patch">
+              <p>Should I update the site with this?</p>
+              <p><strong>{zoneName(p.zoneId)}, {FIELD_LABEL[p.field] ?? p.field}: {p.value}</strong></p>
+              <div className="row"><button type="button" className="primary" onClick={() => onPatch(p)}>Yes, update it</button><button type="button" onClick={() => onDismiss(p)}>No thanks</button></div>
+            </div>
+          ))}
+
+          {chat.busy && (
+            <div className="msg bot typing" aria-label="The assistant is thinking"><span /><span /><span /></div>
+          )}
+          {chat.error && <div className="msg bot error-box" role="alert"><p>Sorry, I couldn't answer that. {chat.error}</p></div>}
         </div>
-        {chat.error && <p className="error-box" role="alert">{chat.error}</p>}
-        <form onSubmit={(e) => { e.preventDefault(); if (question.trim()) { onAsk(question.trim()); setQuestion(""); } }} className="stack">
-          <label className="field">Ask about this site, or tell us something new about it
-            <textarea value={question} maxLength={2000} onChange={(e) => setQuestion(e.target.value)} placeholder="What if the columns are 6 m apart?" disabled={!canAsk} />
-          </label>
-          <div><button type="submit" disabled={!canAsk || chat.busy || !question.trim()}>{chat.busy ? "Checking…" : "Ask"}</button></div>
-          {!canAsk && <p className="small">{askNote}</p>}
+
+        <form className="convo-input" onSubmit={(e) => { e.preventDefault(); send(question); }}>
+          <label className="sr-only" htmlFor="convo-box">Message the assistant</label>
+          <textarea id="convo-box" ref={box} rows={2} value={question} maxLength={2000} disabled={!canAsk}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(question); } }}
+            placeholder={canAsk ? "Ask a question, or tell me something new, like \"the columns are 6 m apart\"" : ""} />
+          <button type="submit" className="primary" disabled={!canAsk || chat.busy || !question.trim()}>{chat.busy ? "…" : "Send"}</button>
         </form>
+        {canAsk ? <p className="small dim convo-hint">Enter to send, Shift + Enter for a new line.</p> : <p className="small">{askNote}</p>}
       </div>
     </Cell>
   );
