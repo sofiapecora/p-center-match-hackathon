@@ -8,12 +8,13 @@ const icon = (code: string) => (PICTOGRAMS[code] ? ({ "--icon": `url("${svgUri(P
 
 export function Cover({ onStart, onExample }: { onStart(): void; onExample(): void }) {
   const { data } = useData();
-  const sports = data.config.sport_order.filter((c) => data.sports[c]);
+  // On the cover, archery opens the slideshow and pool closes it; the rest keep the data's order.
+  const all = data.config.sport_order.filter((c) => data.sports[c]);
+  const sports = [...all.filter((c) => c === "AR"), ...all.filter((c) => c !== "AR" && c !== "PB"), ...all.filter((c) => c === "PB")];
   return (
     <main className="cover" id="content">
       <section className="cover-hero" aria-labelledby="cover-title">
         <div className="cover-text">
-          <p className="cover-kicker">Center P Match · {sports.length} precision sports, one shared place</p>
           <h1 id="cover-title">What could this place become?</h1>
           <p className="cover-lead">
             Describe a hall or a site. See which precision sports could fit, how they could share the space,
@@ -26,21 +27,7 @@ export function Cover({ onStart, onExample }: { onStart(): void; onExample(): vo
         </div>
         <SportSlides sports={sports} />
       </section>
-
-      <section className="cover-facts" aria-label="About this tool">
-        <div>
-          <h2>Who it is for</h2>
-          <p>Municipal officers, property owners and developers planning a new build, a renovation or a conversion.</p>
-        </div>
-        <div>
-          <h2>What you get</h2>
-          <p>Sports that could fit, how they could share the space over the week, a floor plan in 2D and 3D, and a report to download.</p>
-        </div>
-        <div>
-          <h2>Good to know</h2>
-          <p>Requirements are preliminary. Every result lists what is still open and who to ask at each federation.</p>
-        </div>
-      </section>
+      <Federations sports={sports} />
     </main>
   );
 }
@@ -50,7 +37,7 @@ export function Cover({ onStart, onExample }: { onStart(): void; onExample(): vo
  * The credit under the photo is required by the CC BY and CC BY-SA licences. A sport without a photo shows its pictogram.
  */
 const PHOTOS: Record<string, { file: string; src: string; by: string; licence: string; licenceUrl: string; place: string; focus?: string }> = {
-  PB: { file: "3-Cushion WC 2005-Torbjörn Blomdahl.jpg", src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/3-Cushion_WC_2005-Torbj%C3%B6rn_Blomdahl.jpg/1280px-3-Cushion_WC_2005-Torbj%C3%B6rn_Blomdahl.jpg", by: "Rolf Wizany", licence: "CC BY-SA 4.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0/", place: "Torbjörn Blomdahl (SWE), three-cushion World Championship 2005", focus: "60% 35%" },
+  PB: { file: "Carambolage-EM 2015-Tag 3-Dreiband Finale-04.jpg", src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Carambolage-EM_2015-Tag_3-Dreiband_Finale-04.jpg/1280px-Carambolage-EM_2015-Tag_3-Dreiband_Finale-04.jpg", by: "LezFraniak", licence: "CC BY-SA 3.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/3.0/", place: "Three-cushion European Championship final 2015: Torbjörn Blomdahl (SWE) against Eddy Merckx (BEL)", focus: "45% 50%" },
   AR: { file: "Swedish Open 3D 2013.jpg", src: "https://upload.wikimedia.org/wikipedia/commons/5/59/Swedish_Open_3D_2013.jpg", by: "Jukka Hast", licence: "CC BY 2.0", licenceUrl: "https://creativecommons.org/licenses/by/2.0/", place: "Swedish Open 3D archery 2013", focus: "50% 40%" },
   BO: { file: "Boule games in the boulodrome at Brastad arena 8.jpg", src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Boule_games_in_the_boulodrome_at_Brastad_arena_8.jpg/1280px-Boule_games_in_the_boulodrome_at_Brastad_arena_8.jpg", by: "W.carter", licence: "CC BY-SA 4.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0/", place: "Boulodrome at Brastad arena, Lysekil" },
   MG: { file: "Minigolf vid Bosarpasjön.jpg", src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Minigolf_vid_Bosarpasj%C3%B6n.jpg/1280px-Minigolf_vid_Bosarpasj%C3%B6n.jpg", by: "David Castor", licence: "CC0", licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/", place: "Sjövikens IF minigolf course at Bosarpasjön" },
@@ -142,4 +129,45 @@ function SportSlides({ sports }: { sports: string[] }) {
       </div>
     </section>
   );
+}
+
+/** Each federation's website. Logo files go in web/public/federations/<code>.svg or .png (see the README there). */
+const FEDERATION_SITES: Record<string, string> = {
+  PB: "https://www.biljardforbundet.se", AR: "https://www.bagskytte.se", BO: "https://www.svenskboule.se", MG: "https://www.bangolf.se",
+  CA: "https://www.castingsport.se", FD: "https://www.frisbeesport.se", SH: "https://www.skyttesport.se",
+};
+
+/** The seven federations behind Center P, as a row of logos; a federation without a logo file shows its name. */
+function Federations({ sports }: { sports: string[] }) {
+  const { data } = useData();
+  return (
+    <section className="feds" aria-labelledby="feds-title">
+      <h2 id="feds-title">The federations behind Center P</h2>
+      <ul>
+        {sports.map((c) => {
+          const name = data.sports[c]!.federation.name;
+          const site = FEDERATION_SITES[c];
+          const body = <FederationLogo code={c} name={name} />;
+          return <li key={c}>{site ? <a href={site} target="_blank" rel="noreferrer" title={name}>{body}</a> : body}</li>;
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Each federation's own logo, as published on its website. A file in web/public/federations/ takes precedence. */
+const FEDERATION_LOGOS: Record<string, string> = {
+  PB: "https://www.biljardforbundet.se/images/18.23228d3b181800161624451/1655905453272/SvenskaBiljardforbundet.png",
+  BO: "https://www.svenskboule.se/images/18.5d1cfb1c18125dbfb0bf669/1655473810745/SV_Bouleforbundet_logo.png",
+  MG: "https://www.bangolf.se/images/18.29e464f7199c9115d9fb2340/1793045131339/Svensk-Bangolf-logo-blue.webp",
+  CA: "https://www.castingsport.se/wp-content/uploads/2025/01/cropped-Logga-Cforbundet-1-1.jpeg",
+  FD: "https://frisbeesport.se/wp-content/uploads/2022/12/LOGOTYP-SVENSK-FRISBEESPORT-SVART-500.png",
+  SH: "https://www.skyttesport.se/media/fx0jm1cf/svenska_skyttesportforbundet.svg",
+};
+
+function FederationLogo({ code, name }: { code: string; name: string }) {
+  const sources = [`/federations/${code}.png`, `/federations/${code}.svg`, FEDERATION_LOGOS[code]].filter((x): x is string => !!x);
+  const [k, setK] = useState(0);
+  if (k < sources.length) return <img className="fed-logo" src={sources[k]} alt={name} onError={() => setK(k + 1)} />;
+  return <span className="fed-name"><span className="fed-icon" aria-hidden="true" style={icon(code)} />{name}</span>;
 }
