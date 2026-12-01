@@ -15,7 +15,7 @@ from .models import DocInfo, ImageItem, PageKind, TextItem
 IMAGE_FORMATS = {"PNG", "JPEG"}      # accepted standalone image files
 RENDER_DPI = 150
 DRAWING_DPI = 200          # plans: small labels need more pixels
-MAX_SIDE_PX = 2400          # downscale anything bigger before sending to the API
+MAX_SIDE_PX = 1568          # vision works at this size; larger only costs time (tested: 42 s -> 7 s, same accuracy)
 MIN_EMBEDDED_PX = 200       # ignore icons/logos smaller than this on either side
 
 
@@ -69,8 +69,9 @@ def extract_pdf(path: Path, dpi: int = RENDER_DPI) -> tuple[DocInfo, list[TextIt
 
 
 def extract_pdf_bytes(
-    name: str, raw: bytes, dpi: int = RENDER_DPI
+    name: str, raw: bytes, dpi: int = RENDER_DPI, render_images: bool = True
 ) -> tuple[DocInfo, list[TextItem], list[ImageItem]]:
+    """render_images=False: text + page classification only (no rendering, much faster)."""
     doc = pymupdf.open(stream=raw, filetype="pdf")
     stem = Path(name).stem
     texts: list[TextItem] = []
@@ -87,6 +88,8 @@ def extract_pdf_bytes(
         if page_text:
             texts.append(TextItem(source="pdf_text", text=page_text, file=name, page=pno))
 
+        if not render_images:
+            continue
         if kind != "text":
             # Whole page goes to vision: drawings, scans, photos, mixed layouts.
             pix = page.get_pixmap(dpi=DRAWING_DPI if kind == "drawing" else dpi)

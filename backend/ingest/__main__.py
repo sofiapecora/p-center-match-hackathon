@@ -11,9 +11,7 @@ import base64
 import json
 from pathlib import Path
 
-from backend.chat_service import bundle_to_response
-
-from .pipeline import parse_inputs
+from backend.chat_service import run
 
 
 def _print_value(name: str, cv) -> None:
@@ -25,8 +23,9 @@ def _print_value(name: str, cv) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="backend.ingest")
-    ap.add_argument("files", nargs="+", type=Path)
+    ap.add_argument("files", nargs="*", type=Path, help="PDF/PNG/JPG files (optional with --text)")
     ap.add_argument("--text", default=None, help="free-text description from the user")
+    ap.add_argument("--location", default=None, help="Google Maps link or 'lat, lon'")
     ap.add_argument("--out", type=Path, default=None, help="write the response JSON here")
     ap.add_argument("--analyze", action="store_true", help="also run the venue analysis per site")
     ap.add_argument("--no-llm", action="store_true", help="offline: keyword filter only, no site cards")
@@ -35,8 +34,8 @@ def main() -> None:
     ap.add_argument("--debug", action="store_true", help="also write <out>.debug.json with all sources")
     args = ap.parse_args()
 
-    bundle = parse_inputs(args.files, args.text, use_llm=not args.no_llm, use_cache=not args.no_cache)
-    response = bundle_to_response(bundle, args.text, analyze=args.analyze)
+    bundle, response = run(args.files, args.text, args.location, analyze=args.analyze,
+                           use_llm=not args.no_llm, use_cache=not args.no_cache)
 
     for d in bundle.docs:
         print(f"{d.file}: {d.pages} pages, kinds={d.page_kinds}")
@@ -45,7 +44,7 @@ def main() -> None:
         print(f"\n== {card.name} ({card.kind}) ==")
         for name in ["setting", "ceiling_height_m", "dimensions_m", "reported_area_m2", "usable_area_m2",
                      "clear_rectangle_m", "max_clear_length_m", "water_access", "obstacles", "surface",
-                     "alterations", "parking", "available_hours", "existing_users"]:
+                     "alterations", "parking", "available_hours", "existing_users", "sport_candidate"]:
             _print_value(name, getattr(card, name))
         for group, items in card.details.items():
             print(f"  {group:20} {len(items)} item(s)")
@@ -57,8 +56,19 @@ def main() -> None:
         print(f"\n== analysis: {name} ==")
         for s in result.sports:
             print(f"  {s.sport_name}: {s.verdict}")
+    for plan in response.plans:
+        where = f"{plan.file} p{plan.page}" if plan.page else plan.file
+        print(f"\nplan {where} ({plan.image_type}): " + ", ".join(
+            f"{sp.name}{' [sport]' if sp.sport_candidate else ''}" for sp in plan.spaces))
+    for d in bundle.dropped_images:
+        print(f"  not a plan: {d.image_id} ({d.reason})")
+    if response.location:
+        loc = response.location
+        print(f"\nlocation: {loc.kind} lat={loc.lat} lon={loc.lon}" + (f" ({loc.note})" if loc.note else ""))
     for w in response.warnings:
         print(f"WARNING: {w}")
+    if bundle.timings_s:
+        print("timings (s): " + ", ".join(f"{k}={v}" for k, v in bundle.timings_s.items()))
 
     if args.save_images:
         args.save_images.mkdir(parents=True, exist_ok=True)
