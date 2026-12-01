@@ -89,7 +89,7 @@ export interface HallPlan { zoneId: string; fixed: Piece[]; slots: Piece[][] }
 export interface Plan {
   halls: HallPlan[]; unplaced: [string, string][];
   /** Per placed sport: units on the floor and units asked for (null = as many as fit). */
-  units?: Record<string, { placed: number; requested: number | null }>;
+  units?: Record<string, { placed: number; requested: number | null; byZone?: Record<string, number> }>;
 }
 export interface Candidate { sports: string[]; verdicts: Verdict[]; worst: Verdict; score: number; conditionalPairs: number; plan: Plan; description: string }
 export interface JudgementCheck { recordId: string; status: "pass" | "fail" | "unknown" | "not_applicable"; reason: string; siteField: string }

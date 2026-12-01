@@ -2,14 +2,14 @@ import { RANK, type HallPlan, type Piece, type Plan, type Verdict, type Zone } f
 import { fits } from "./gates.ts";
 import { block, outlineOf, rasterize, spots, type Mask } from "../shape.ts";
 import { pairOf, variantOf, type Ctx } from "./context.ts";
-import { capacity, fillHall, type UnitCount } from "./fill.ts";
+import { MAX_UNITS, addUnits, capacity, fillHall, type UnitCount } from "./fill.ts";
 
 /** Units to place for a sport: the number asked for, Infinity for "as many as fit" (0 or default),
  *  or 1 for a sport without a number once the user works with given numbers (`fillRest: "one"`). */
 export const wanted = (ctx: Pick<Ctx, "options">, c: string): number => {
   const n = ctx.options.counts?.[c];
   if (n === undefined) return ctx.options.fillRest === "one" ? 1 : Infinity;
-  return n > 0 ? n : Infinity;
+  return n > 0 ? Math.min(n, MAX_UNITS) : Infinity;
 };
 
 interface Hall {
@@ -200,11 +200,66 @@ export function pack(ctx: Ctx, codes: string[], verdictIn: VerdictIn): Plan {
   const want = (c: string) => wanted(ctx, c);
   // Fill: where the packer put one unit, put the numbers asked for, or by default a mix of the
   // sports there in similar numbers, up to about 70% of the floor (fill.ts).
-  const halls: HallPlan[] = best!.halls.map((h) => ({ zoneId: h.z.id, ...fillHall(h.z, h.fixed, h.slots, rectOf, gap, want) }));
+  const filled = best!.halls.map((h) => ({ z: h.z, ...fillHall(h.z, h.fixed, h.slots, rectOf, gap, want) }));
+  overflow(ctx, filled, codes, verdictIn, rectOf, gap, want);
+  const halls: HallPlan[] = filled.map((h) => ({ zoneId: h.z.id, fixed: h.fixed, slots: h.slots }));
   const units: Record<string, UnitCount> = {};
-  for (const p of halls.flatMap((h) => [...h.fixed, ...h.slots.flat()])) {
-    units[p.c] ??= { placed: 0, requested: Number.isFinite(want(p.c)) ? want(p.c) : null };
+  for (const h of halls) for (const p of [...h.fixed, ...h.slots.flat()]) {
+    units[p.c] ??= { placed: 0, requested: Number.isFinite(want(p.c)) ? want(p.c) : null, byZone: {} };
     units[p.c]!.placed++;
+    units[p.c]!.byZone![h.zoneId] = (units[p.c]!.byZone![h.zoneId] ?? 0) + 1;
   }
   return { halls, unplaced: best!.unplaced, units };
+}
+
+type FilledHall = { z: Zone; fixed: Piece[]; slots: Piece[][] };
+
+/**
+ * Units asked for that did not fit where the sport is go to other halls, only when the user gave a
+ * number. A hall qualifies when the sport is not "not suitable" there and the pair rules allow it
+ * beside what is already there: fixed installations stay all week (clear of every evening's sports),
+ * a movable sport prefers the same evening in the other hall. Sports take turns, one unit per round,
+ * so no sport takes all the spare floor; a sport keeps growing in the hall it already moved into.
+ */
+function overflow(ctx: Ctx, halls: FilledHall[], codes: string[], verdictIn: VerdictIn,
+  rectOf: (c: string) => readonly [number, number], gap: number, want: (c: string) => number) {
+  const together = (a: string, b: string) => a === b || pairOf(ctx.data, a, b).relation === "side_by_side";
+  const sameRoom = (a: string, b: string) => a === b || ["time_share", "side_by_side"].includes(pairOf(ctx.data, a, b).relation);
+  const all = (h: FilledHall) => [...h.fixed, ...h.slots.flat()];
+  const count = (c: string) => halls.reduce((n, h) => n + all(h).filter((p) => p.c === c).length, 0);
+  const free = (h: FilledHall) => h.z.L! * h.z.W! - all(h).reduce((s, p) => s + p.l * p.w, 0);
+  const homes = new Map(codes.map((c) => [c, halls.find((h) => all(h).some((p) => p.c === c))]));
+  const needs = codes.filter((c) => Number.isFinite(want(c)) && homes.get(c) && count(c) < want(c));
+
+  /** One more unit of c in another hall; true when placed. */
+  const one = (c: string): boolean => {
+    const home = homes.get(c)!;
+    const fixed = variantOf(ctx, c).permanent;
+    const evening = home.slots.findIndex((sl) => sl.some((p) => p.c === c));
+    // halls the sport already moved into first, then the most free floor
+    const order = halls.filter((h) => h !== home && verdictIn(c, h.z.id) !== "NS")
+      .sort((a, b) => Number(all(b).some((p) => p.c === c)) - Number(all(a).some((p) => p.c === c)) || free(b) - free(a));
+    for (const h of order) {
+      if (fixed) {
+        if (!h.fixed.every((p) => together(p.c, c)) || !h.slots.flat().every((p) => together(p.c, c))) continue;
+        const added = addUnits(h.z, h.fixed, h.slots.flat(), c, rectOf(c), gap, 1);
+        if (added.length) { h.fixed.push(...added); return true; }
+      } else {
+        if (!h.fixed.every((p) => together(p.c, c)) || !h.slots.flat().every((p) => sameRoom(p.c, c))) continue;
+        const used = h.slots.findIndex((sl) => sl.some((p) => p.c === c));
+        const slots = used >= 0 ? [used] : [evening, ...h.slots.map((_, i) => i).filter((i) => i !== evening)].filter((i) => i >= 0);
+        for (const sIdx of slots) {
+          if (!h.slots[sIdx]!.every((p) => together(p.c, c))) continue;
+          const added = addUnits(h.z, h.slots[sIdx]!, h.fixed, c, rectOf(c), gap, 1);
+          if (added.length) { h.slots[sIdx]!.push(...added); return true; }
+        }
+      }
+    }
+    return false;
+  };
+
+  for (let added = true; added;) {
+    added = false;
+    for (const c of needs) if (count(c) < want(c) && one(c)) added = true;
+  }
 }

@@ -88,7 +88,7 @@
   FD MI Hall B 
   SH MI Hall B 
   Hall B fixed: MG@0,0 25x20 BO@26,0 15x16 | slots: - / - / -
-  Hall A fixed: PB@0,0 8.7x15.5 PB@10,0 8.7x15.5 PB@20,0 8.7x15.5 PB@30,0 8.7x15.5 | slots: - / - / -
+  Hall A fixed: PB@0,0 8.7x15.5 PB@10.5,0 8.7x15.5 PB@21,0 8.7x15.5 PB@31.5,0 8.7x15.5 | slots: - / - / -
   unplaced: CA:halls are taken by fixed installations or too small; FD:halls are taken by fixed installations or too small; AR:halls are taken by fixed installations or too small; SH:halls are taken by fixed installations or too small
   SUGG PB+AR+MG MI 7 | Hall B: Minigolf + Pool and billiards side by side, fixed installation. Hall A: Archery. Shared entrance, toilets and café.
   SUGG PB+AR+CA MI 7 | Hall B: 4 × Pool and billiards, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.

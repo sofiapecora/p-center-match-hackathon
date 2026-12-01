@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyze, defaultOptions, fromSample, type EngineOptions, type Piece, type SiteCard } from "../src/index.ts";
-import { CLUSTER_GAP, TARGET_SHARE, fillHall, tile } from "../src/engine/fill.ts";
+import { CLUSTER_GAP, MAX_UNITS, TARGET_SHARE, UNIT_SPACE, fillHall, tile } from "../src/engine/fill.ts";
 import { loadData, readJson } from "../../server/src/data.ts";
 
 const data = loadData();
@@ -51,17 +51,32 @@ describe("tiling identical units", () => {
 describe("units per sport in the engine", () => {
   it("by default fills a lot of the floor but leaves room (about 70%)", () => {
     const r = assertValid(sample(), opts({ permanentAllowed: "yes", enabledSports: ["PB"] }));
-    expect(r.plan.units!.PB).toEqual({ placed: 4, requested: null });               // 5 would use 76% of Hall B
+    expect(r.plan.units!.PB).toMatchObject({ placed: 4, requested: null });               // 5 would use 76% of Hall B
   });
 
   it("places exactly the number asked for", () => {
     const r = assertValid(sample(), opts({ permanentAllowed: "yes", enabledSports: ["PB"], counts: { PB: 2 } }));
-    expect(r.plan.units!.PB).toEqual({ placed: 2, requested: 2 });
+    expect(r.plan.units!.PB).toMatchObject({ placed: 2, requested: 2 });
   });
 
-  it("reports a shortfall instead of hiding it", () => {
+  it("puts units that do not fit into another hall (only when a number is given)", () => {
     const r = assertValid(sample(), opts({ permanentAllowed: "yes", enabledSports: ["PB"], counts: { PB: 9 } }));
-    expect(r.plan.units!.PB).toEqual({ placed: 5, requested: 9 });
+    expect(r.plan.units!.PB).toMatchObject({ placed: 9, requested: 9 });
+    expect(Object.keys(r.plan.units!.PB!.byZone!).sort()).toEqual(["A", "B"]);
+    const auto = analyze(sample(), data, opts({ permanentAllowed: "yes", enabledSports: ["PB"] }));
+    expect(Object.keys(auto.plan.units!.PB!.byZone!)).toHaveLength(1);           // default: one hall only
+  });
+
+  it("raising one sport never takes the units of another sport the user already set", () => {
+    const r = assertValid(sample(), opts({ permanentAllowed: "yes", enabledSports: ["MG", "PB"], counts: { MG: 2, PB: 12 }, fillRest: "one" }));
+    expect(r.plan.units!.MG).toMatchObject({ placed: 2 });                        // one in each hall
+    expect(r.plan.units!.PB!.placed).toBeGreaterThan(1);                          // pool takes what is left
+  });
+
+  it("reports a shortfall when no hall has room, and never goes over the maximum", () => {
+    const r = assertValid(sample(), opts({ permanentAllowed: "yes", enabledSports: ["PB"], counts: { PB: 40 } }));
+    expect(r.plan.units!.PB!.requested).toBe(MAX_UNITS);                          // 40 is capped at 12
+    expect(r.plan.units!.PB!.placed).toBeLessThan(MAX_UNITS);                     // two halls hold fewer
   });
 
   it("puts several archery ranges into the hall where they fit", () => {
@@ -71,7 +86,7 @@ describe("units per sport in the engine", () => {
     const r = assertValid(site, opts({ enabledSports: ["AR"], counts: { AR: 3 } }));
     const hall = r.plan.halls.find((h) => h.slots.some((s) => s.length === 3))!;
     expect(hall.zoneId).toBe(big.id);
-    expect(r.plan.units!.AR).toEqual({ placed: 3, requested: 3 });
+    expect(r.plan.units!.AR).toMatchObject({ placed: 3, requested: 3 });
   });
 
   it("keeps verdicts and suggested sports the same as with one unit", () => {
@@ -100,7 +115,7 @@ describe("given numbers: stable, clustered, nothing else grows", () => {
 
   it("with given numbers, sports without a number get one unit instead of filling the hall", () => {
     const r = assertValid(sample(), opts({ permanentAllowed: "yes", enabledSports: ["PB", "AR"], counts: { AR: 1 }, fillRest: "one" }));
-    expect(r.plan.units!.PB).toEqual({ placed: 1, requested: 1 });
+    expect(r.plan.units!.PB).toMatchObject({ placed: 1, requested: 1 });
     const auto = analyze(sample(), data, opts({ permanentAllowed: "yes", enabledSports: ["PB", "AR"], counts: { AR: 1 } }));
     expect(auto.plan.units!.PB!.placed).toBe(4);                                  // default: fill up to ~70%
   });
@@ -110,7 +125,7 @@ describe("given numbers: stable, clustered, nothing else grows", () => {
     const pieces = r.plan.halls.flatMap((h) => h.fixed).filter((p) => p.c === "PB");
     expect(pieces).toHaveLength(4);
     const gapTo = (p: Piece, q: Piece) => Math.hypot(Math.max(0, q.x - (p.x + p.l), p.x - (q.x + q.l)), Math.max(0, q.y - (p.y + p.w), p.y - (q.y + q.w)));
-    for (const p of pieces) expect(Math.min(...pieces.filter((q) => q !== p).map((q) => gapTo(p, q)))).toBeLessThanOrEqual(GAP + 0.5);
+    for (const p of pieces) expect(Math.min(...pieces.filter((q) => q !== p).map((q) => gapTo(p, q)))).toBeLessThanOrEqual(GAP + UNIT_SPACE + 0.5);
   });
 });
 

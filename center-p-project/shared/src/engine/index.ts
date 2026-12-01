@@ -76,6 +76,7 @@ export function maxFit(site: SiteCard, data: EngineData, options: EngineOptions,
 export { assess, bestZone } from "./assess.ts";
 export { testGate, fits, zoneArea } from "./gates.ts";
 export { packable, pack } from "./pack.ts";
+export { MAX_UNITS } from "./fill.ts";
 export { describe, suggest } from "./suggest.ts";
 export { textRecordsToJudge, applyJudgements } from "./judge.ts";
 export { sportOrder, variantOf, pairOf, sportName } from "./context.ts";
