@@ -20,8 +20,8 @@ interface Hall {
 type VerdictIn = (code: string, zoneId: string) => Verdict;
 type Rect = readonly [number, number];
 
-/** Zones that can be fitted: indoor (or unclassified) rooms with a known length and width. */
-export const packable = (zones: Zone[]): Zone[] => zones.filter((z) => z.kind !== "outdoor_area" && z.setting !== "outdoor" && !!z.L && !!z.W);
+/** Zones that can be fitted: any room or outdoor area with a known length and width (outdoor areas as open ground). */
+export const packable = (zones: Zone[]): Zone[] => zones.filter((z) => !!z.L && !!z.W);
 
 function orders(n: number): number[][] {
   const idx = Array.from({ length: n }, (_, i) => i);
@@ -51,8 +51,9 @@ function placeFixed(h: Hall, r: Rect, gap: number): Omit<Piece, "c"> | null {
 }
 
 /** Positions for a rectangle in either orientation on the free floor of a shaped hall. */
-function shapeSpots(h: Hall, r: Rect): { x: number; y: number; l: number; w: number }[] {
-  const { mask, taken } = h.shape!;
+function shapeSpots(h: Hall, r: Rect, takenIn?: Uint8Array): { x: number; y: number; l: number; w: number }[] {
+  const { mask } = h.shape!;
+  const taken = takenIn ?? h.shape!.taken;
   const turns = r[0] === r[1] ? [[r[0], r[1]]] : [[r[0], r[1]], [r[1], r[0]]];
   return turns.flatMap(([l, w]) => spots(mask, l!, w!, taken).map((p) => ({ ...p, l: l!, w: w! })));
 }
@@ -66,10 +67,49 @@ function placeFixedShaped(h: Hall, r: Rect, gap: number): Omit<Piece, "c"> | nul
 }
 
 /** A movable sport is centred as well as the outline allows. */
-function placeMovableShaped(h: Hall, r: Rect): Omit<Piece, "c"> | null {
+function placeMovableShaped(h: Hall, r: Rect, taken?: Uint8Array): Omit<Piece, "c"> | null {
   const cx = h.L / 2, cy = h.W / 2;
   const d = (p: { x: number; y: number; l: number; w: number }) => Math.hypot(p.x + p.l / 2 - cx, p.y + p.w / 2 - cy);
-  return shapeSpots(h, r).sort((a, b) => d(a) - d(b))[0] ?? null;
+  return shapeSpots(h, r, taken).sort((a, b) => d(a) - d(b))[0] ?? null;
+}
+
+/**
+ * Where a movable sport would go in one time slot of a rectangular hall, without changing anything:
+ * in a column already used in that slot if it fits beside what is there, otherwise in a new column after it.
+ * Columns start after the fixed installations, so movable sports never overlap them.
+ */
+function slotSpot(h: Hall, cols: { x: number; w: number; y: number }[], r: Rect, gap: number): { col: number; x: number; y: number; l: number; w: number } | null {
+  const turns = (r[0] === r[1] ? [[r[0], r[1]]] : [[r[0], r[1]], [r[1], r[0]]]) as [number, number][];
+  for (let k = 0; k < cols.length; k++) {
+    const col = cols[k]!;
+    for (const [l, w] of turns) if (l <= col.w && col.y + gap + w <= h.W) return { col: k, x: col.x, y: col.y + gap, l, w };
+  }
+  const end = cols.length ? Math.max(...cols.map((c) => c.x + c.w)) : h.xEnd;
+  const x = end ? end + gap : 0;
+  const opts = turns.filter(([l, w]) => w <= h.W && x + l <= h.L).sort((a, b) => a[0] - b[0]);
+  if (!opts.length) return null;
+  const [l, w] = opts[0]!;
+  return { col: -1, x, y: 0, l, w };
+}
+
+/** Centre each time slot's movable sports in the floor left free by the fixed installations, as one block. */
+function centreSlots(h: Hall, gap: number) {
+  if (h.shape) return;
+  const start = h.xEnd ? h.xEnd + gap : 0;
+  for (const pieces of h.slots) {
+    if (!pieces.length) continue;
+    const minX = Math.min(...pieces.map((p) => p.x)), maxX = Math.max(...pieces.map((p) => p.x + p.l));
+    const dx = start + (h.L - start - (maxX - minX)) / 2 - minX;
+    // Columns holding one sport are centred across the width as well.
+    const byCol = new Map<number, Piece[]>();
+    for (const p of pieces) byCol.set(p.x, [...(byCol.get(p.x) ?? []), p]);
+    for (const col of byCol.values()) {
+      const minY = Math.min(...col.map((p) => p.y)), maxY = Math.max(...col.map((p) => p.y + p.w));
+      const dy = (h.W - (maxY - minY)) / 2 - minY;
+      for (const p of col) p.y += dy;
+    }
+    for (const p of pieces) p.x += dx;
+  }
 }
 
 const freeLength = (h: Hall, gap: number) => h.L - (h.xEnd ? h.xEnd + gap : 0);
@@ -98,28 +138,51 @@ function packOnce(ctx: Ctx, codes: string[], zones: Zone[], order: number[], ver
     if (!done) unplaced.push([c, "no hall with room next to compatible sports"]);
   }
 
+  // Per time slot: the columns used in a rectangular hall, or the floor taken in a shaped one.
+  const slotCols = new Map<Hall, { x: number; w: number; y: number }[][]>(halls.map((h) => [h, h.slots.map(() => [])]));
+  const slotTaken = new Map<Hall, Uint8Array[]>(halls.filter((h) => h.shape).map((h) => [h, h.slots.map(() => h.shape!.taken.slice())]));
+  // Sports may share a room only as the pair rules allow: in the same slot only side by side, across slots time sharing too.
+  const together = (a: string, b: string) => pairOf(ctx.data, a, b).relation === "side_by_side";
+  const sameRoom = (a: string, b: string) => ["time_share", "side_by_side"].includes(pairOf(ctx.data, a, b).relation);
+
   for (const c of movable) {
     const rect = variantOf(ctx, c).rect_m;
-    const usable = (h: Hall) => verdictIn(c, h.z.id) !== "NS" && (h.shape ? shapeSpots(h, rect).length > 0 : fits(rect, freeLength(h, gap), h.W));
-    const options = halls
-      .filter((h) => usable(h) && !h.fixed.length)
-      .map((h) => ({ h, s: h.slots.findIndex((s) => s.length === 0) }))
-      .filter((o) => o.s >= 0 && o.h.slots.flat().every((p) => ["time_share", "side_by_side"].includes(pairOf(ctx.data, p.c, c).relation)));
-    // When several units are asked for, prefer the hall where more of them fit.
+    type Option = { h: Hall; s: number; spot: Omit<Piece, "c">; col: number };
+    const options: Option[] = [];
+    for (const h of halls) {
+      if (verdictIn(c, h.z.id) === "NS") continue;
+      if (!h.fixed.every((p) => together(p.c, c))) continue;
+      if (!h.slots.flat().every((p) => sameRoom(p.c, c))) continue;
+      h.slots.forEach((pieces, s) => {
+        if (!pieces.every((p) => together(p.c, c))) return;
+        if (h.shape) {
+          const spot = placeMovableShaped(h, rect, slotTaken.get(h)![s]);
+          if (spot) options.push({ h, s, spot, col: -1 });
+          return;
+        }
+        const spot = slotSpot(h, slotCols.get(h)![s]!, rect, gap);
+        if (spot) options.push({ h, s, spot: { x: spot.x, y: spot.y, l: spot.l, w: spot.w }, col: spot.col });
+      });
+    }
+    // Best verdict first; when several units are asked for, the hall where more of them fit; then the
+    // earliest time slot, so sports that may share a room fill one evening together.
     const want = wanted(ctx, c);
     const room = (h: Hall) => (Number.isFinite(want) && want > 1 && !h.shape ? Math.min(want, capacity(h.z, rect[0], rect[1], gap, want)) : 0);
     options.sort((a, b) => RANK[verdictIn(c, a.h.z.id)] - RANK[verdictIn(c, b.h.z.id)] || room(b.h) - room(a.h) || a.s - b.s);
     if (!options.length) {
-      const taken = halls.some((h) => h.fixed.length) && halls.every((h) => h.fixed.length || !usable(h));
+      const fits1 = (h: Hall) => verdictIn(c, h.z.id) !== "NS" && (h.shape ? shapeSpots(h, rect).length > 0 : fits(rect, freeLength(h, gap), h.W));
+      const taken = halls.some((h) => h.fixed.length) && halls.every((h) => h.fixed.length || !fits1(h));
       unplaced.push([c, taken ? "halls are taken by fixed installations or too small" : "too large, failed a requirement, or no compatible hall"]);
       continue;
     }
-    const { h, s } = options[0]!;
-    if (h.shape) { h.slots[s]!.push({ c, ...placeMovableShaped(h, rect)! }); continue; }
-    const [a, b] = rect;
-    const [l, w] = a <= h.L - h.xEnd && b <= h.W ? [a, b] : [b, a];
-    h.slots[s]!.push({ c, x: h.xEnd ? h.xEnd + gap : (h.L - l) / 2, y: (h.W - w) / 2, l, w });
+    const { h, s, spot, col } = options[0]!;
+    h.slots[s]!.push({ c, ...spot });
+    if (h.shape) { block(h.shape.mask, slotTaken.get(h)![s]!, spot.x, spot.y, spot.l, spot.w, gap); continue; }
+    const cols = slotCols.get(h)![s]!;
+    if (col >= 0) cols[col]!.y = spot.y + spot.w;
+    else cols.push({ x: spot.x, w: spot.l, y: spot.w });
   }
+  for (const h of halls) centreSlots(h, gap);
   return { halls, unplaced };
 }
 

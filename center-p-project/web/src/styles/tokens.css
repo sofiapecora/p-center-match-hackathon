@@ -8,7 +8,7 @@
   --paper-2: #EEF0EE; /* quiet fill: headers, user chat turns */
   --paper-3: #FFFFFF; /* fields and raised surfaces */
   --ink: #040F0F;     /* text and structural rules */
-  --ink-2: #3D7068;   /* teal: secondary text */
+  --ink-2: #2B5750;   /* teal: secondary text, darkened for projectors */
   --hair: #C9D3D0;    /* hairline between rows: teal mixed 25 % into paper */
   --pine: #14453D;    /* buttons and links */
   --mint: #43C59E;    /* the accent: "worth investigating", focus bars */

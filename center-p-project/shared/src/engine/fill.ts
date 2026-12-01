@@ -64,9 +64,12 @@ function firstUnits(units: Box[], n: number, L: number, W: number): Box[] {
 }
 
 /** Floor grid of a zone with the given pieces (plus the gap around them) marked as taken. */
+/** Large areas (outdoor fields) use a 1 m grid instead of 0.5 m: four times fewer cells to search. */
+const LARGE_M2 = 3000;
+
 function floorOf(z: Zone, taken: Box[], gap: number) {
   const outline: Pt[] = outlineOf(z) ?? [[0, 0], [z.L!, 0], [z.L!, z.W!], [0, z.W!]];
-  const mask = rasterize(outline);
+  const mask = rasterize(outline, z.L! * z.W! > LARGE_M2 ? 1 : undefined);
   const used = new Uint8Array(mask.nx * mask.ny);
   for (const p of taken) block(mask, used, p.x, p.y, p.l, p.w, gap);
   return { mask, used };
@@ -77,12 +80,46 @@ const edgeGap = (p: Box, q: Box) => Math.hypot(Math.max(0, q.x - (p.x + p.l), p.
 
 /** One more a × b unit on the free floor; marks it as taken. Next to `near` (units of the same
  *  sport) when given, so a sport's units stay together; otherwise bottom-left first. */
+/** Is an l × w box at x, y (a grid corner) entirely on free, untaken floor? */
+function freeAt(f: ReturnType<typeof floorOf>, x: number, y: number, l: number, w: number): boolean {
+  const m = f.mask, c = m.cell;
+  if (x < -1e-9 || y < -1e-9) return false;
+  const i0 = Math.round(x / c), j0 = Math.round(y / c);
+  const cl = Math.ceil(l / c - 1e-9), cw = Math.ceil(w / c - 1e-9);
+  if (i0 + cl > m.nx || j0 + cw > m.ny) return false;
+  for (let j = j0; j < j0 + cw; j++) for (let i = i0; i < i0 + cl; i++) {
+    const k = j * m.nx + i;
+    if (!m.free[k] || f.used[k]) return false;
+  }
+  return true;
+}
+
+/** Grid-aligned places right beside a unit (after the gap), in both orientations. */
+function besides(q: Box, l: number, w: number, gap: number, cell: number): Box[] {
+  const up = (v: number) => Math.ceil(v / cell - 1e-9) * cell, down = (v: number) => Math.floor(v / cell + 1e-9) * cell;
+  return [
+    { x: up(q.x + q.l + gap), y: q.y }, { x: down(q.x - gap - l), y: q.y },
+    { x: q.x, y: up(q.y + q.w + gap) }, { x: q.x, y: down(q.y - gap - w) },
+  ].map((p) => ({ ...p, l, w }));
+}
+
+/** One more a × b unit on the free floor; marks it as taken. Next to `near` (units of the same
+ *  sport) when there is room right beside one, so a sport's units stay together; otherwise
+ *  bottom-left first. Checking the places beside a unit is cheap, so large fields stay fast. */
 function placeOne(f: ReturnType<typeof floorOf>, a: number, b: number, gap: number, near: Box[] = []): Box | null {
-  const turns = a === b ? [[a, b]] : [[a, b], [b, a]];
-  const closeness = (p: Box) => (near.length ? Math.min(...near.map((q) => edgeGap(p, q))) : 0);
-  const best = turns.flatMap(([l, w]) => spots(f.mask, l!, w!, f.used).map((p) => ({ ...p, l: l!, w: w! })))
-    .map((p) => ({ p, d: closeness(p) }))
-    .sort((u, v) => u.d - v.d || u.p.x - v.p.x || u.p.y - v.p.y)[0]?.p;
+  const turns = (a === b ? [[a, b]] : [[a, b], [b, a]]) as [number, number][];
+  let best: Box | undefined = near
+    .flatMap((q) => turns.flatMap(([l, w]) => besides(q, l, w, gap, f.mask.cell)))
+    .filter((p) => freeAt(f, p.x, p.y, p.l, p.w))
+    .sort((p, q) => p.x - q.x || p.y - q.y)[0];
+  if (!best) {
+    const closeness = (p: Box) => (near.length ? Math.min(...near.map((q) => edgeGap(p, q))) : 0);
+    // bottom-left: the first free spot per orientation is enough when nothing is near
+    const all = turns.flatMap(([l, w]) => spots(f.mask, l, w, f.used).map((p) => ({ ...p, l, w })));
+    best = near.length
+      ? all.map((p) => ({ p, d: closeness(p) })).sort((u, v) => u.d - v.d || u.p.x - v.p.x || u.p.y - v.p.y)[0]?.p
+      : all.sort((p, q) => p.x - q.x || p.y - q.y)[0];
+  }
   if (!best) return null;
   block(f.mask, f.used, best.x, best.y, best.l, best.w, gap);
   return best;
