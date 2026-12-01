@@ -78,7 +78,7 @@ export function InputRail({ busy, canRead, planReader, onRead, onManual, onSampl
         <div className="field"><span className="small dim">Location (optional)</span>
           <LocationPicker value={location} onChange={(v) => { setPlace(`${v.lat}, ${v.lng}`); setPlaceNote(""); }} />
         </div>
-        <label className="field">Or coordinates / a map link
+        <label className="field">Or coordinates / a Google maps link
           <input value={place} onChange={(e) => { setPlace(e.target.value); setPlaceNote(""); }} placeholder="59.8586, 17.6389" />
         </label>
         {place.trim() && !location && <p className="small">Not readable as coordinates or a full map link.</p>}
