@@ -164,7 +164,8 @@ def test_upload_location_only_with_empty_docs_fields(monkeypatch):
     """/docs sends 'string' for an empty file field; a location alone must work."""
     monkeypatch.setattr("backend.chat_service.analyze_location", lambda req: {**FAKE_MAP, "address": {"text": "Ringgatan, Uppsala"}})
     r = client.post("/api/chat/upload", data={"pdfs": "string", "images": "string", "text": "",
-                                              "location": "https://www.google.com/maps/@59.3293,18.0686,17z"})
+                                              "location": "https://www.google.com/maps/@59.3293,18.0686,17z",
+                                              "analyze": "false"})          # no LLM call in this test
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["location"]["lat"] == 59.3293

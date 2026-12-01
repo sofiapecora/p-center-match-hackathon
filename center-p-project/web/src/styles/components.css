@@ -128,3 +128,13 @@ details.slab-section { display: block; border-top: 1px solid var(--slab-ink); }
 .map-pin { background: var(--go); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
 .map-pin::after { content: ""; position: absolute; left: 5px; top: 5px; width: 4px; height: 4px; background: var(--ink); }
 .map-box :focus-visible { outline: 3px solid var(--mint); outline-offset: 0; }
+
+/* "How many" per sport, under the floor plan */
+.units .units-title { font-weight: 700; margin: 0 0 8px; }
+.units-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--slab-ink) 25%, transparent); }
+.units-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.units-unit { display: block; opacity: 0.8; }
+.units-count { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; font: 600 16px var(--mono); border: 1px solid var(--slab-ink); margin: 0 -1px -1px 0; }
+.units-status { grid-column: 1 / -1; opacity: 0.85; }
+.units-status.short { opacity: 1; font-weight: 600; }
+.units .tabs button { min-width: 40px; }

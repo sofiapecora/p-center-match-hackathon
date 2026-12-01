@@ -16,6 +16,7 @@ export const config = {
   demo: env.DEMO === "1",
   maxFileMb: Number(env.MAX_FILE_MB || 25),
   maxFiles: 5,
+  maxUrls: 3,      // website links per request; fetched by the Python service at `ingest.url`
   timeouts: { extract: Number(env.TIMEOUT_EXTRACT_MS || 60_000), explain: Number(env.TIMEOUT_EXPLAIN_MS || 45_000) },
   // The team's Python plan reader (backend/ in the repository root, started by `npm run ingest`).
   // INGEST_URL=off uses only the built-in reader.

@@ -7,19 +7,36 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from .extract import extract_image_bytes, extract_pdf_bytes
-from .models import DroppedImage, ImageItem, ParsedBundle, TextItem
+from .extract import extract_image_bytes, extract_pdf_bytes, sha256_bytes
+from .models import DocInfo, DroppedImage, ImageItem, ParsedBundle, TextItem
 from .text_filter import select_text_regex
 
 MAX_WORKERS = 8
 
 
+WEB_CHUNK_CHARS = 3500      # web text is split into "pages" of about this size
+
+
 @dataclass
 class InputFile:
-    """An uploaded file: name (used for type detection and provenance) + raw bytes."""
+    """An input: name (used for type detection and provenance) + raw bytes.
+    For a web page, `web_text` holds the page's extracted text and `data` is empty."""
 
     name: str
     data: bytes
+    web_text: str | None = None
+
+
+def _web_pages(name: str, text: str) -> list[TextItem]:
+    pages, buf = [], ""
+    for line in text.splitlines():
+        if buf and len(buf) + len(line) > WEB_CHUNK_CHARS:
+            pages.append(buf)
+            buf = ""
+        buf += line + "\n"
+    if buf.strip():
+        pages.append(buf)
+    return [TextItem(source="pdf_text", text=t.strip(), file=name, page=n) for n, t in enumerate(pages, start=1)]
 
 
 def _is_pdf(f: InputFile) -> bool:
@@ -49,7 +66,12 @@ def parse_inputs(
     images1: list[ImageItem] = []
     for raw in paths:
         f = raw if isinstance(raw, InputFile) else InputFile(Path(raw).name, Path(raw).read_bytes())
-        if _is_pdf(f):
+        if f.web_text is not None:                      # a web page: its text, chunked like PDF pages
+            texts = _web_pages(f.name, f.web_text)
+            bundle.docs.append(DocInfo(file=f.name, sha256=sha256_bytes(f.web_text.encode()), pages=len(texts),
+                                       page_kinds={t.page: "text" for t in texts}))
+            pages.extend(texts)
+        elif _is_pdf(f):
             info, texts, imgs = extract_pdf_bytes(f.name, f.data)
             bundle.docs.append(info)
             pages.extend(texts)

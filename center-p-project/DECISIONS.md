@@ -2,6 +2,7 @@
 
 ## Where the work lives
 - A TypeScript app in `center-p-project/`. For reading files it calls the team's Python plan reader (`backend/`, merged from `feature/plan-reading-location`) over HTTP, and falls back to its own reader when that service is not running. It does not change the Python code.
+- **Website links** (`urls` in `/api/extract`) go to the same Python service: with the plan reader they are sent along to `POST /api/chat/upload` (it fetches the page text, linked fact-sheet PDFs and plan images, and refuses private/internal addresses). When the plan reader is not running, the built-in reader asks the service for the raw pages (`POST /api/web/fetch`) and reads each page as a one-page document named after its address, so sources and the quote check work unchanged. Without the service, links are skipped with a message.
 - The Fyrishov PDF and the internal handoff note (`docs/handoff.md`) are not committed.
 - Ideas taken from the team's Python code: checking model quotes against the PDF page text, Google Maps link and coordinate parsing, the floor-plan reading rules, and proxy credentials (`ANTHROPIC_AUTH_TOKEN` + `ANTHROPIC_BASE_URL`).
 
@@ -17,6 +18,7 @@
 | Optional Haiku page triage | Not built; keyword triage only | First on the spec's cut list. `MODEL_TRIAGE` is unused |
 | ESLint and Prettier | Not set up | Strict TypeScript and tests were the priority |
 | Optional three.js renderer, dark theme | Not built | Optional |
+| One footprint per sport in the fitting | **Units per sport.** A variant's footprint is one unit (one archery range, one block of 4 pistes, one block of 6 tables). After packing decides which sport goes where (unchanged, so verdicts and suggested sports are unchanged), `engine/fill.ts` adds units: as many as the user asks for (`options.counts`, "how many" in What if…), or by default as many as fit. A sport alone in an empty hall slot gets the best grid pattern (both orientations and two-block mixes); fixed installations sharing a hall and non-rectangular halls are filled cell by cell, bottom-left first. A request for several units prefers the hall where more fit. Shortfalls are shown ("1 of 2 asked for fit"). Golden file: only the suggestion texts (e.g. "5 × Pool and billiards") and one plan line changed | A hall with one centred range and empty floor around it under-used the space. No data values were changed |
 
 ## Choices where the spec was silent
 - **Sport order and floor rules** are in `data/engine_config.json`, so the engine has no sport list and the supplied JSON files are unedited.

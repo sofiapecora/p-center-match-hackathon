@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { draftSchema, type SiteCard, type StageTiming } from "../../../shared/src/index.ts";
 import { config } from "../config.ts";
 import { detectKind, prepareImage, type InputFile } from "../input/files.ts";
+import type { WebPage } from "../input/web.ts";
 import { preparePdf } from "../input/pdf.ts";
 import { mergeDrafts, type DraftPart } from "../input/merge.ts";
 import { callStructured } from "./client.ts";
@@ -12,8 +13,20 @@ interface Job { label: string; content: Anthropic.ContentBlockParam[]; meta: Omi
 const PARALLEL = 3;
 const safeName = (name: string) => name.replace(/[^\p{L}\p{N} ._-]+/gu, "_").slice(0, 80);
 
-export async function buildJobs(files: InputFile[], text: string, progress: (message: string) => void): Promise<Job[]> {
+export async function buildJobs(
+  files: InputFile[], text: string, progress: (message: string) => void, webPages: WebPage[] = [],
+): Promise<Job[]> {
   const jobs: Job[] = [];
+  // A web page is read like a one-page document named after its address, so the usual
+  // source ("page 1 of <address>") and the quote check against the page text both work.
+  for (const page of webPages) {
+    const name = safeName(page.name);
+    jobs.push({
+      label: name,
+      content: [{ type: "text", text: `Text of the web page "${name}". Treat it as file "${name}", page 1.\n<web_page>\n${page.text}\n</web_page>` }],
+      meta: { file: name, pages: [1], pageText: new Map([[1, page.text]]) },
+    });
+  }
   const images: Anthropic.ContentBlockParam[] = [];
   for (const file of files) {
     const name = safeName(file.name);
@@ -42,15 +55,15 @@ export async function buildJobs(files: InputFile[], text: string, progress: (mes
     if (text.trim()) content.push({ type: "text", text: `Typed by the user (a source; cite it as "typed by user"):\n<user_text>\n${text.trim()}\n</user_text>` });
     jobs.push({ label: images.length ? "images and typed text" : "typed text", content, meta: {} });
   }
-  if (!jobs.length) throw new InputError("Add a file or some text to read.");
+  if (!jobs.length) throw new InputError("Add a file, a website link or some text to read.");
   return jobs;
 }
 
 export async function extractSite(
   files: InputFile[], text: string, project: SiteCard["project"],
-  progress: (message: string) => void = () => {}, signal?: AbortSignal,
+  progress: (message: string) => void = () => {}, signal?: AbortSignal, webPages: WebPage[] = [],
 ): Promise<{ siteCard: SiteCard; timings: StageTiming[] }> {
-  const jobs = await buildJobs(files, text, progress);
+  const jobs = await buildJobs(files, text, progress, webPages);
   const parts: DraftPart[] = new Array(jobs.length);
   const timings: StageTiming[] = [];
   let next = 0;

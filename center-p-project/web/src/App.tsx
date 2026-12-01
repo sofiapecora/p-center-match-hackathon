@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { analyze, buildFallback, defaultOptions, maxFit, emptyZone, type EngineData, type EngineOptions, type EngineResult, type JudgementCheck, type Project, type SiteCard, type SitePatch, type StageTiming, type Zone } from "@cpm/shared";
+import { analyze, buildFallback, defaultOptions, maxFit, wishedCounts, emptyZone, type EngineData, type EngineOptions, type EngineResult, type JudgementCheck, type Project, type SiteCard, type SitePatch, type StageTiming, type Zone } from "@cpm/shared";
 import { api, type Health } from "./api.ts";
 import { InputRail, type UploadRequest } from "./components/InputRail.tsx";
 import { SiteData, acceptAll, setZoneField, parseField } from "./components/SiteCardEditor.tsx";
@@ -71,6 +71,7 @@ export function App() {
     if (request && !useDemo) {
       for (const f of request.files) form.append("files", f);
       form.set("text", request.text); form.set("permanent", request.permanent); form.set("projectType", request.projectType);
+      if (request.urls.length) form.set("urls", request.urls.join("\n"));
       if (request.location) { form.set("lat", String(request.location.lat)); form.set("lng", String(request.location.lng)); }
     }
     try {
@@ -111,12 +112,24 @@ export function App() {
   const analyse = async (card: SiteCard, keep?: Partial<EngineOptions>, useDemo = demo) => {
     if (!data) return;
     const id = ++run.current;
-    const base = { ...defaultOptions(data, card.project.permanent_installations_allowed), ...keep };
-    const opts = { ...base, enabledSports: maxFit(card, data, base) };
+    // "I want two archery fields" in the description sets how many units to fit (the "How many" panel still wins).
+    const wished = wishedCounts(card.project.free_text, data);
+    const base: EngineOptions = {
+      ...defaultOptions(data, card.project.permanent_installations_allowed), ...keep, counts: { ...wished, ...keep?.counts },
+      // numbers given in the text: only those count; other sports get one unit instead of filling the hall
+      ...(Object.keys(wished).length ? { fillRest: "one" as const } : {}),
+    };
+    const withWished = (codes: string[]) => [...new Set([...codes, ...Object.keys(wished)])];
+    const opts = { ...base, enabledSports: withWished(maxFit(card, data, base)) };
     const copy = structuredClone(card);
     setConfirmed(copy); setSite(copy); setOptions(opts); setJudgements(undefined); setJudgeNote(""); setPhase("results"); setSlot(0); setFailure(null);
     setExplain({ ...NO_EXPLANATION, running: true, progress: ["Checking text requirements."] });
-    setFocus(analyze(copy, data, opts).candidates[0]?.sports[0] ?? data.config.sport_order[0]!);
+    const first = analyze(copy, data, opts);
+    // Open the plan where the sport the user asked for is ("I want two archery fields").
+    const asked = Object.keys(wished).find((c) => first.plan.units?.[c]);
+    const askedSlot = asked ? Math.max(0, ...first.plan.halls.map((h) => h.slots.findIndex((sl) => sl.some((p) => p.c === asked)))) : 0;
+    if (asked) setSlot(askedSlot);
+    setFocus(asked ?? first.candidates[0]?.sports[0] ?? data.config.sport_order[0]!);
     let checks: JudgementCheck[] | undefined;
     if (!useDemo && health?.hasKey) {
       try {
@@ -126,7 +139,7 @@ export function App() {
         setRunLog((log) => [...log, ...out.timings]);
         if (checks) {
           setJudgements(checks);
-          setOptions({ ...opts, enabledSports: maxFit(copy, data, opts, checks) });
+          setOptions({ ...opts, enabledSports: withWished(maxFit(copy, data, opts, checks)) });
         }
         if (out.judgement === "failed") setJudgeNote(`Text requirements were not checked: ${out.message}`);
       } catch (e) { setJudgeNote(`Text requirements were not checked: ${(e as Error).message}`); }

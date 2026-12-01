@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { zoneArea, type EngineOptions, type EngineResult, type SiteCard, type Zone } from "@cpm/shared";
+import { variantOf, zoneArea, type EngineOptions, type EngineResult, type SiteCard, type Zone } from "@cpm/shared";
 import { Hall3D, type Hall3DHandle } from "../three/Hall3D.tsx";
 import { buildScene } from "../three/scene.ts";
 import { FootprintPlan, describePlan } from "./FootprintPlan.tsx";
@@ -78,6 +78,21 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
   const tickStep = max - min > 30 ? 5 : 1;
 
   const formats = result.sportOrder.filter((c) => data.variants[c]!.length > 1);
+  // How many units per sport: every ticked sport can be set to a number, or "as many as fit" (Auto).
+  const placedUnits = result.plan.units ?? {};
+  const unitSports = result.sportOrder.filter((c) => options.enabledSports.includes(c) || placedUnits[c] || options.counts?.[c]);
+  // The first edit freezes every sport at what it has now, so nothing else grows or moves on its own;
+  // from then on only the numbers given here count ("Auto" = as many as fit, for that sport only).
+  const setCount = (c: string, n: number) => {
+    const frozen = options.fillRest === "one" ? {} : Object.fromEntries(unitSports.flatMap((x) => (placedUnits[x] ? [[x, placedUnits[x]!.placed]] : [])));
+    onOptions({ fillRest: "one", counts: { ...frozen, ...options.counts, [c]: Math.max(0, Math.min(50, n)) } });
+  };
+  const unitStatus = (c: string) => {
+    const u = placedUnits[c], want = options.counts?.[c] ?? (options.fillRest === "one" ? 1 : 0);
+    if (!u) return want ? `none of ${want} fit` : "not on the plan";
+    if (want && u.placed < want) return `${u.placed} of ${want} asked for fit`;
+    return want ? `${u.placed} placed` : `${u.placed} fit`;
+  };
   const label = result.fitting ? describePlan(result, slot, name, slotNames[slot] ?? "") : "";
 
   return (
@@ -168,6 +183,31 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
           {result.plan.unplaced.length > 0 && <p>Not placed: {result.plan.unplaced.map(([c, why]) => `${name(c)} (${why})`).join("; ")}.</p>}
         </div>
       )}
+      {result.fitting && unitSports.length > 0 && (
+        <div className="slab-section units" aria-label="How many of each sport">
+          <p className="units-title">How many</p>
+          {unitSports.map((c) => {
+            const v = variantOf({ data, options }, c);
+            const want = options.counts?.[c] ?? (options.fillRest === "one" ? 1 : 0), placed = placedUnits[c]?.placed ?? 0, shown = want || placed;
+            const short = want > 0 && placed < want;
+            return (
+              <div key={c} className="units-row">
+                <div>
+                  <span className="units-name"><Swatch code={c} />{name(c)}</span>
+                  <span className="small units-unit">{v.name} · {v.rect_m[0]} × {v.rect_m[1]} m each</span>
+                </div>
+                <div className="tabs" role="group" aria-label={`How many ${name(c)}`}>
+                  <button type="button" aria-label={`Fewer ${name(c)}`} disabled={shown <= 1} onClick={() => setCount(c, shown - 1)}>−</button>
+                  <output className="units-count" aria-live="polite">{shown}</output>
+                  <button type="button" aria-label={`More ${name(c)}`} onClick={() => setCount(c, shown + 1)}>+</button>
+                  <button type="button" aria-pressed={!want} onClick={() => setCount(c, 0)}>Auto</button>
+                </div>
+                <span className={`small units-status${short ? " short" : ""}`}>{want ? "" : "Auto: "}{unitStatus(c)}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {result.fitting && (
         <details className="slab-section">
           <summary>How to read the plan, and weekly use</summary>
@@ -177,7 +217,11 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
               <thead><tr><th>Hall</th>{slotNames.map((n) => <th key={n}>{n}</th>)}</tr></thead>
               <tbody>{result.plan.halls.map((h) => (
                 <tr key={h.zoneId}><th scope="row">{result.zones.find((z) => z.id === h.zoneId)!.name}</th>
-                  {slotNames.map((_, s) => { const list = [...h.fixed, ...(h.slots[s] ?? [])]; return <td key={s}>{list.length ? list.map((p) => <div key={p.c}><Swatch code={p.c} />{name(p.c)}</div>) : "free"}</td>; })}
+                  {slotNames.map((_, s) => {
+                    const list = [...h.fixed, ...(h.slots[s] ?? [])];
+                    const codes = [...new Set(list.map((p) => p.c))];
+                    return <td key={s}>{codes.length ? codes.map((c) => { const n = list.filter((p) => p.c === c).length; return <div key={c}><Swatch code={c} />{n > 1 ? `${n} × ` : ""}{name(c)}</div>; }) : "free"}</td>;
+                  })}
                 </tr>
               ))}</tbody>
             </table>

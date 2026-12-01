@@ -35,6 +35,8 @@ export const optionsSchema = z.object({
   format: z.record(z.string(), z.string()),
   enabledSports: z.array(z.string()),
   slotCount: z.number().int().min(1).max(7),
+  counts: z.record(z.string(), z.number().int().min(0).max(50)).optional(),
+  fillRest: z.enum(["max", "one"]).optional(),
 });
 
 /* ---- LLM output schemas (structured outputs: every key required, no extras) ---- */

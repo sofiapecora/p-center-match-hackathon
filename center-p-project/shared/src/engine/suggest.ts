@@ -5,11 +5,16 @@ import { pairOf, sportName, type Ctx } from "./context.ts";
 export function describe(ctx: Ctx, sports: string[], plan: Plan): string {
   const name = (c: string) => sportName(ctx.data, c);
   if (!plan.halls.length) return `${sports.map(name).join(" + ")}: screened against requirements only. No floor fitting for this kind of site.`;
+  // Several units of one sport read "2 × Archery"; a single unit keeps the plain name.
+  const grouped = (pieces: { c: string }[]) => [...new Set(pieces.map((p) => p.c))].map((c) => {
+    const n = pieces.filter((p) => p.c === c).length;
+    return n > 1 ? `${n} × ${name(c)}` : name(c);
+  });
   const parts: string[] = [];
   for (const h of plan.halls) {
     const zone = ctx.zones.find((z) => z.id === h.zoneId)!;
-    const fixed = h.fixed.map((p) => name(p.c));
-    const moving = h.slots.flatMap((s) => s.map((p) => name(p.c)));
+    const fixed = grouped(h.fixed);
+    const moving = h.slots.flatMap((s) => grouped(s));
     if (fixed.length) parts.push(`${zone.name}: ${fixed.join(" + ")}${fixed.length > 1 ? " side by side" : ""}, fixed installation`);
     if (moving.length) parts.push(`${zone.name}: ${moving.join(", ")}${moving.length > 1 ? " on different evenings" : ""}`);
   }

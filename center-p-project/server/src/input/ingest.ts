@@ -177,7 +177,7 @@ export function toSiteCard(res: IngestResponse, base: SiteCard["project"]): Site
 
 const safeName = (name: string) => name.replace(/[^\p{L}\p{N} ._-]+/gu, "_").slice(0, 80) || "upload";
 
-async function buildForm(files: InputFile[], text: string, location: SiteCard["project"]["location"]): Promise<FormData> {
+async function buildForm(files: InputFile[], text: string, location: SiteCard["project"]["location"], urls: string[] = []): Promise<FormData> {
   const form = new FormData();
   for (const file of files) {
     const name = safeName(file.name);
@@ -192,6 +192,8 @@ async function buildForm(files: InputFile[], text: string, location: SiteCard["p
   }
   if (text.trim()) form.set("text", text.trim());
   if (location) form.set("location", `${location.lat}, ${location.lng}`);
+  if (urls.length) form.set("urls", urls.join("\n"));     // the service fetches pages + linked PDFs/plans
+  form.set("analyze", "false");                         // this app runs its own engine; skip the Python sport analysis
   return form;
 }
 
@@ -207,14 +209,14 @@ export async function ingestAvailable(): Promise<boolean> {
 
 export async function ingestSite(
   files: InputFile[], text: string, project: SiteCard["project"],
-  progress: (message: string) => void = () => {}, signal?: AbortSignal,
+  progress: (message: string) => void = () => {}, signal?: AbortSignal, urls: string[] = [],
 ): Promise<{ siteCard: SiteCard; timings: StageTiming[] }> {
   if (!config.ingest.url) throw new IngestUnavailable("The plan reader is switched off (INGEST_URL=off).");
-  if (!files.length && !text.trim() && !project.location) throw new InputError("Add a file, some text or a location to read.");
-  const form = await buildForm(files, text, project.location);
+  if (!files.length && !text.trim() && !project.location && !urls.length) throw new InputError("Add a file, a website link, some text or a location to read.");
+  const form = await buildForm(files, text, project.location, urls);
   const started = Date.now();
   const timeout = AbortSignal.timeout(config.ingest.timeoutMs);
-  const steps = [files.length && `${files.length} file(s)`, text.trim() && "your text", project.location && "the location"].filter(Boolean);
+  const steps = [files.length && `${files.length} file(s)`, urls.length && `${urls.length} website link(s)`, text.trim() && "your text", project.location && "the location"].filter(Boolean);
   progress(`Sending ${steps.join(", ")} to the plan reader.`);
   if (files.length) progress("Plans are checked page by page; printed sizes are read and the rest is measured with the plan's scale.");
   if (project.location) progress("Looking up the surroundings on OpenStreetMap: transport, parking and neighbours.");
