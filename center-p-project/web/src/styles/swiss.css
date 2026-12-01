@@ -299,8 +299,10 @@ details.slab-section.try > :not(summary) + :not(summary) { margin-top: 10px; }
 /* ---------- Start screen ---------- */
 
 .promise { grid-column: 1 / -1; margin: 0 0 8px; font-size: clamp(18px, 1.6vw, 22px); color: var(--ink-2); max-width: 60ch; }
-.c-input-start { grid-column: span 5; }
-.c-start { grid-column: span 7; }
+.c-input-start { grid-column: span 7; }
+.c-start { grid-column: span 5; }
+/* The form is the longer column; "How it works" stays in view beside it instead of leaving a gap below. */
+@media (min-width: 1100px) { .c-start { position: sticky; top: 24px; align-self: start; } }
 .steps { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 0; }
 .steps li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 14px 0; margin: 0; border-bottom: var(--rule); }
 .steps li:first-child { padding-top: 4px; }
