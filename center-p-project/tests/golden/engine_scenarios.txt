@@ -10,7 +10,7 @@
   Hall B fixed: MG@0,0 25x20 PB@26,0 8.7x15.5 | slots: - / - / -
   Hall A fixed:  | slots: CA / FD / AR
   unplaced: 
-  SUGG PB+AR+CA MI 9 | Hall B: 5 × Pool and billiards, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.
+  SUGG PB+AR+CA MI 9 | Hall B: 4 × Pool and billiards, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.
   SUGG AR+MG+CA MI 9 | Hall B: Minigolf, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.
   SUGG AR+CA+FD MI 9 | Hall B: Casting sport, Archery on different evenings. Hall A: Flying disc sports. Shared entrance, toilets and café.
   svg len 0 | sports html ok true | det ok true
@@ -27,7 +27,7 @@
   Hall A fixed:  | slots: CA / FD / AR
   unplaced: 
   SUGG PB+AR+MG WI 11 | Hall B: Minigolf + Pool and billiards side by side, fixed installation. Hall A: Archery. Shared entrance, toilets and café.
-  SUGG PB+AR+CA WI 11 | Hall B: 5 × Pool and billiards, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.
+  SUGG PB+AR+CA WI 11 | Hall B: 4 × Pool and billiards, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.
   SUGG PB+MG+CA WI 11 | Hall B: Minigolf + Pool and billiards side by side, fixed installation. Hall A: Casting sport. Shared entrance, toilets and café.
   svg len 0 | sports html ok true | det ok true
 
@@ -58,7 +58,7 @@
   Hall B fixed:  | slots: - / - / -
   Hall A fixed: MG@0,0 25x20 PB@26,0 8.7x15.5 | slots: - / - / -
   unplaced: AR:halls are taken by fixed installations or too small; CA:halls are taken by fixed installations or too small; FD:halls are taken by fixed installations or too small
-  SUGG PB+AR+CA MI 9 | Hall B: 5 × Pool and billiards, fixed installation. Hall A: Archery, Casting sport on different evenings. Shared entrance, toilets and café.
+  SUGG PB+AR+CA MI 9 | Hall B: 4 × Pool and billiards, fixed installation. Hall A: Archery, Casting sport on different evenings. Shared entrance, toilets and café.
   SUGG AR+CA+FD MI 9 | Hall A: Archery, Casting sport, Flying disc sports on different evenings. Shared entrance, toilets and café.
   SUGG AR+BO+CA MI 7 | Hall B: 2 × Pétanque and boule, fixed installation. Hall A: Archery, Casting sport on different evenings. Shared entrance, toilets and café.
   svg len 0 | sports html ok true | det ok true
@@ -76,7 +76,7 @@
   unplaced: BO:no hall with room next to compatible sports; AR:halls are taken by fixed installations or too small
   SUGG PB+MG+CA MI 5 | Hall B: Minigolf + Pool and billiards side by side, fixed installation. Hall A: Casting sport. Shared entrance, toilets and café.
   SUGG PB+MG+FD MI 5 | Hall B: Minigolf + Pool and billiards side by side, fixed installation. Hall A: Flying disc sports. Shared entrance, toilets and café.
-  SUGG PB+CA+FD MI 5 | Hall B: 5 × Pool and billiards, fixed installation. Hall A: Casting sport, Flying disc sports on different evenings. Shared entrance, toilets and café.
+  SUGG PB+CA+FD MI 5 | Hall B: 4 × Pool and billiards, fixed installation. Hall A: Casting sport, Flying disc sports on different evenings. Shared entrance, toilets and café.
   svg len 0 | sports html ok true | det ok true
 
 ### casting distance at fact-sheet values
@@ -88,9 +88,9 @@
   FD MI Hall B 
   SH MI Hall B 
   Hall B fixed: MG@0,0 25x20 BO@26,0 15x16 | slots: - / - / -
-  Hall A fixed: PB@0,0 8.7x15.5 PB@10,0 15.5x8.7 PB@10,10 15.5x8.7 PB@26.5,0 15.5x8.7 PB@26.5,10 15.5x8.7 | slots: - / - / -
+  Hall A fixed: PB@0,0 8.7x15.5 PB@10,0 8.7x15.5 PB@20,0 8.7x15.5 PB@30,0 8.7x15.5 | slots: - / - / -
   unplaced: CA:halls are taken by fixed installations or too small; FD:halls are taken by fixed installations or too small; AR:halls are taken by fixed installations or too small; SH:halls are taken by fixed installations or too small
   SUGG PB+AR+MG MI 7 | Hall B: Minigolf + Pool and billiards side by side, fixed installation. Hall A: Archery. Shared entrance, toilets and café.
-  SUGG PB+AR+CA MI 7 | Hall B: 5 × Pool and billiards, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.
-  SUGG PB+AR+FD MI 7 | Hall B: 5 × Pool and billiards, fixed installation. Hall A: Flying disc sports, Archery on different evenings. Shared entrance, toilets and café.
+  SUGG PB+AR+CA MI 7 | Hall B: 4 × Pool and billiards, fixed installation. Hall A: Casting sport, Archery on different evenings. Shared entrance, toilets and café.
+  SUGG PB+AR+FD MI 7 | Hall B: 4 × Pool and billiards, fixed installation. Hall A: Flying disc sports, Archery on different evenings. Shared entrance, toilets and café.
   svg len 0 | sports html ok true | det ok true

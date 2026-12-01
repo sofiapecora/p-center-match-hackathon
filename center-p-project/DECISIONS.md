@@ -41,3 +41,9 @@
 - **Mapping** (`toSiteCard`). Python provenance -> source and confidence: document text and typed text high, printed on a plan and OpenStreetMap medium, measured on a plan and assumed low. Assumed or measured areas are dropped, because they are only length x width and would go stale after an edit. Spaces the plan marks as not for sport become support facts. Facility values copied onto every hall are kept once. Python's conflicts are free text, so they become notes, not `conflicts` entries.
 - **Timeouts.** The map lookup takes 30-60 s and the Python side waits up to 120 s for it, so the server allows 210 s and the browser 240 s for `/api/extract`.
 - **Map picker.** Leaflet with OpenStreetMap tiles; address search through Nominatim on button press only (their policy forbids autocomplete). Both are called from the browser and only on user action. Controls restyled square to match the house rules; the attribution stays visible as the tile licence requires.
+
+## Floor fitting: how many units by default
+- Sports in the same hall layer (the fixed installations, or one evening) take turns getting a unit, so a mix ends up in similar numbers. Each sport grows as one cluster, with 2 m extra between clusters of different sports (`CLUSTER_GAP`).
+- By default units are added until about 70% of the floor is used (`TARGET_SHARE`), leaving room to walk; clusters keep one orientation and grow in rows. Numbers the user gives (typed, − / +, or "I want two archery fields") are placed in full and packed tighter so they fit when they can.
+- Fixed installations stay clear of every evening's sports (they are there all week); evening sports stay clear of the fixed ones.
+- Which sports may share a floor at the same time comes only from the pair table in the layout rules (`side_by_side`): today minigolf + pool and minigolf + boule.

@@ -198,7 +198,10 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
                 </div>
                 <div className="tabs" role="group" aria-label={`How many ${name(c)}`}>
                   <button type="button" aria-label={`Fewer ${name(c)}`} disabled={shown <= 1} onClick={() => setCount(c, shown - 1)}>−</button>
-                  <output className="units-count" aria-live="polite">{shown}</output>
+                  <input className="units-count" type="number" inputMode="numeric" min={1} max={50} value={shown}
+                    aria-label={`Number of ${name(c)} (${v.name})`}
+                    onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1) setCount(c, n); }}
+                    onFocus={(e) => e.target.select()} />
                   <button type="button" aria-label={`More ${name(c)}`} onClick={() => setCount(c, shown + 1)}>+</button>
                   <button type="button" aria-pressed={!want} onClick={() => setCount(c, 0)}>Auto</button>
                 </div>

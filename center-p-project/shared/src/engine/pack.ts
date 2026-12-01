@@ -2,7 +2,7 @@ import { RANK, type HallPlan, type Piece, type Plan, type Verdict, type Zone } f
 import { fits } from "./gates.ts";
 import { block, outlineOf, rasterize, spots, type Mask } from "../shape.ts";
 import { pairOf, variantOf, type Ctx } from "./context.ts";
-import { capacity, fillFixed, fillSlot, type UnitCount } from "./fill.ts";
+import { capacity, fillHall, type UnitCount } from "./fill.ts";
 
 /** Units to place for a sport: the number asked for, Infinity for "as many as fit" (0 or default),
  *  or 1 for a sport without a number once the user works with given numbers (`fillRest: "one"`). */
@@ -198,12 +198,9 @@ export function pack(ctx: Ctx, codes: string[], verdictIn: VerdictIn): Plan {
   const gap = ctx.data.config.gap_m;
   const rectOf = (c: string) => variantOf(ctx, c).rect_m;
   const want = (c: string) => wanted(ctx, c);
-  // Fill: where the packer put one unit, put as many as asked for, or as many as fit.
-  const halls: HallPlan[] = best!.halls.map((h) => ({
-    zoneId: h.z.id,
-    fixed: h.fixed.length ? fillFixed(h.z, h.fixed, rectOf, gap, want) : h.fixed,
-    slots: h.slots.map((slot) => (slot.length === 1 && !h.fixed.length ? fillSlot(h.z, slot[0]!.c, rectOf(slot[0]!.c), gap, want(slot[0]!.c)) : slot)),
-  }));
+  // Fill: where the packer put one unit, put the numbers asked for, or by default a mix of the
+  // sports there in similar numbers, up to about 70% of the floor (fill.ts).
+  const halls: HallPlan[] = best!.halls.map((h) => ({ zoneId: h.z.id, ...fillHall(h.z, h.fixed, h.slots, rectOf, gap, want) }));
   const units: Record<string, UnitCount> = {};
   for (const p of halls.flatMap((h) => [...h.fixed, ...h.slots.flat()])) {
     units[p.c] ??= { placed: 0, requested: Number.isFinite(want(p.c)) ? want(p.c) : null };
