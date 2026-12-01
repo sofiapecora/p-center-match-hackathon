@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { analyze, buildFallback, defaultOptions, emptyZone, type EngineData, type EngineOptions, type EngineResult, type JudgementCheck, type Project, type SiteCard, type SitePatch, type StageTiming, type Zone } from "@cpm/shared";
+import { analyze, buildFallback, defaultOptions, maxFit, emptyZone, type EngineData, type EngineOptions, type EngineResult, type JudgementCheck, type Project, type SiteCard, type SitePatch, type StageTiming, type Zone } from "@cpm/shared";
 import { api, type Health } from "./api.ts";
 import { InputRail, type UploadRequest } from "./components/InputRail.tsx";
 import { SiteData, acceptAll, setZoneField, parseField } from "./components/SiteCardEditor.tsx";
@@ -8,6 +8,7 @@ import { Ledger, Questions, Reasons, Suggestions, type ChatState, type ExplainSt
 import { Cell, DataContext, Flight, Swatch } from "./components/common.tsx";
 import { Banner } from "./brand/Banner.tsx";
 import { Report } from "./components/Report.tsx";
+import { Cover } from "./components/Cover.tsx";
 
 type Phase = "empty" | "extracting" | "editing" | "results";
 interface Failure { stage: string; message: string; retry(): void }
@@ -17,17 +18,15 @@ const LIMITS = "All requirement values are preliminary unless a federation has v
 const FRIENDLY_STAGE: Record<string, string> = { extract: "reading your files", explain: "writing the recommendations", "load sample": "loading the example" };
 const FOOTER = "Screening support based on preliminary federation requirements. Confirm with the federation contacts before any decision.";
 
-/** The model first shows every sport that appears in the three leading suggestions. */
-const shownSports = (r: EngineResult) => {
-  const set = new Set(r.candidates.slice(0, 3).flatMap((c) => c.sports));
-  return set.size ? r.sportOrder.filter((c) => set.has(c)) : r.sportOrder;
-};
+/* The model first shows the largest set of sports that fits the site at once (maxFit in the engine). */
 
 export function App() {
   const [data, setData] = useState<EngineData | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [bootError, setBootError] = useState("");
   const [phase, setPhase] = useState<Phase>("empty");
+  // The cover shows first; it goes once the user starts, and "New site" returns to the form, not the cover.
+  const [cover, setCover] = useState(true);
   const [demo, setDemo] = useState(false);
   const [draft, setDraft] = useState<SiteCard | null>(null);
   const [confirmed, setConfirmed] = useState<SiteCard | null>(null);
@@ -113,7 +112,7 @@ export function App() {
     if (!data) return;
     const id = ++run.current;
     const base = { ...defaultOptions(data, card.project.permanent_installations_allowed), ...keep };
-    const opts = { ...base, enabledSports: shownSports(analyze(card, data, base)) };
+    const opts = { ...base, enabledSports: maxFit(card, data, base) };
     const copy = structuredClone(card);
     setConfirmed(copy); setSite(copy); setOptions(opts); setJudgements(undefined); setJudgeNote(""); setPhase("results"); setSlot(0); setFailure(null);
     setExplain({ ...NO_EXPLANATION, running: true, progress: ["Checking text requirements."] });
@@ -127,7 +126,7 @@ export function App() {
         setRunLog((log) => [...log, ...out.timings]);
         if (checks) {
           setJudgements(checks);
-          setOptions({ ...opts, enabledSports: shownSports(out.engine) });
+          setOptions({ ...opts, enabledSports: maxFit(copy, data, opts, checks) });
         }
         if (out.judgement === "failed") setJudgeNote(`Text requirements were not checked: ${out.message}`);
       } catch (e) { setJudgeNote(`Text requirements were not checked: ${(e as Error).message}`); }
@@ -152,18 +151,11 @@ export function App() {
     if (!data || !site || !options) return;
     const next = { ...options, ...patch };
     // A different permission or format changes what can be suggested, so the shown sports follow it.
-    if (patch.permanentAllowed || patch.format) { next.enabledSports = shownSports(analyze(site, data, next, judgements)); changed(); }
+    if (patch.permanentAllowed || patch.format) { next.enabledSports = maxFit(site, data, next, judgements); changed(); }
     setOptions(next);
   };
   /** Put one recommendation's sports on the model, starting from the first time slot. */
   const showOnModel = (sports: string[]) => { changeOptions({ enabledSports: sports }); setSlot(0); setFocus(sports[0]!); };
-  // When new recommendations arrive, the model shows Option 1, so the open tab and the model match.
-  const firstOption = explain.done?.result.suggestions[0]?.sports.join();
-  useEffect(() => {
-    if (!firstOption) return;
-    const sports = firstOption.split(",");
-    setOptions((o) => o && { ...o, enabledSports: sports }); setSlot(0); setFocus(sports[0]!);
-  }, [explain.done]);
 
   const focusSport = (code: string) => {
     // The full requirement checks for a sport open in a side panel instead of a table at the bottom of the page.
@@ -232,6 +224,9 @@ export function App() {
       <a className="skip" href="#content">Skip to content</a>
       <Banner />
       <div className="sheet">
+        {cover && phase === "empty" ? (
+          <Cover onStart={() => { setCover(false); window.scrollTo(0, 0); }} onExample={() => { setCover(false); window.scrollTo(0, 0); loadSample(); }} />
+        ) : (<>
         <header className="title-block">
           <div className="head">
             <h1>Site screening</h1>
@@ -315,6 +310,7 @@ export function App() {
             </>
           )}
         </main>
+        </>)}
         <footer className="footer">
           <p>{FOOTER}</p>
           <details>

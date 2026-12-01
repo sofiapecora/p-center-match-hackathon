@@ -1,0 +1,145 @@
+/* The cover: what Center P Match is for, before the site form. */
+import { useEffect, useState, type CSSProperties } from "react";
+import { PICTOGRAMS, svgUri } from "../brand/art.ts";
+import { useData } from "./common.tsx";
+
+const SLIDE_MS = 5000;
+const icon = (code: string) => (PICTOGRAMS[code] ? ({ "--icon": `url("${svgUri(PICTOGRAMS[code]!)}")` } as CSSProperties) : undefined);
+
+export function Cover({ onStart, onExample }: { onStart(): void; onExample(): void }) {
+  const { data } = useData();
+  const sports = data.config.sport_order.filter((c) => data.sports[c]);
+  return (
+    <main className="cover" id="content">
+      <section className="cover-hero" aria-labelledby="cover-title">
+        <div className="cover-text">
+          <p className="cover-kicker">Center P Match · {sports.length} precision sports, one shared place</p>
+          <h1 id="cover-title">What could this place become?</h1>
+          <p className="cover-lead">
+            Describe a hall or a site. See which precision sports could fit, how they could share the space,
+            and what to check with the federations before you take the idea further.
+          </p>
+          <div className="cover-actions">
+            <button type="button" className="cover-go" onClick={onStart}>Screen a site <span aria-hidden="true">→</span></button>
+            <button type="button" className="cover-alt" onClick={onExample}>See an example</button>
+          </div>
+        </div>
+        <SportSlides sports={sports} />
+      </section>
+
+      <section className="cover-facts" aria-label="About this tool">
+        <div>
+          <h2>Who it is for</h2>
+          <p>Municipal officers, property owners and developers planning a new build, a renovation or a conversion.</p>
+        </div>
+        <div>
+          <h2>What you get</h2>
+          <p>Sports that could fit, how they could share the space over the week, a floor plan in 2D and 3D, and a report to download.</p>
+        </div>
+        <div>
+          <h2>Good to know</h2>
+          <p>Requirements are preliminary. Every result lists what is still open and who to ask at each federation.</p>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+/**
+ * Photos of each sport, freely licensed on Wikimedia Commons, taken in Sweden or of Swedish athletes where one was found.
+ * The credit under the photo is required by the CC BY and CC BY-SA licences. A sport without a photo shows its pictogram.
+ */
+const PHOTOS: Record<string, { file: string; src: string; by: string; licence: string; licenceUrl: string; place: string; focus?: string }> = {
+  PB: { file: "3-Cushion WC 2005-Torbjörn Blomdahl.jpg", src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/3-Cushion_WC_2005-Torbj%C3%B6rn_Blomdahl.jpg/1280px-3-Cushion_WC_2005-Torbj%C3%B6rn_Blomdahl.jpg", by: "Rolf Wizany", licence: "CC BY-SA 4.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0/", place: "Torbjörn Blomdahl (SWE), three-cushion World Championship 2005", focus: "60% 35%" },
+  AR: { file: "Swedish Open 3D 2013.jpg", src: "https://upload.wikimedia.org/wikipedia/commons/5/59/Swedish_Open_3D_2013.jpg", by: "Jukka Hast", licence: "CC BY 2.0", licenceUrl: "https://creativecommons.org/licenses/by/2.0/", place: "Swedish Open 3D archery 2013", focus: "50% 40%" },
+  BO: { file: "Boule games in the boulodrome at Brastad arena 8.jpg", src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Boule_games_in_the_boulodrome_at_Brastad_arena_8.jpg/1280px-Boule_games_in_the_boulodrome_at_Brastad_arena_8.jpg", by: "W.carter", licence: "CC BY-SA 4.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0/", place: "Boulodrome at Brastad arena, Lysekil" },
+  MG: { file: "Minigolf vid Bosarpasjön.jpg", src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Minigolf_vid_Bosarpasj%C3%B6n.jpg/1280px-Minigolf_vid_Bosarpasj%C3%B6n.jpg", by: "David Castor", licence: "CC0", licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/", place: "Sjövikens IF minigolf course at Bosarpasjön" },
+  CA: { file: "Gideälven Fliegenfischer-20140713-RM-133255.jpg", src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Gide%C3%A4lven_Fliegenfischer-20140713-RM-133255.jpg/1280px-Gide%C3%A4lven_Fliegenfischer-20140713-RM-133255.jpg", by: "Ermell", licence: "CC BY-SA 4.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0/", place: "Fly casting on Gideälven" },
+  FD: { file: "HT 20120506 Last Import-58.jpg", src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/HT_20120506_Last_Import-58.jpg/1280px-HT_20120506_Last_Import-58.jpg", by: "Mattias Handley", licence: "CC BY 2.0", licenceUrl: "https://creativecommons.org/licenses/by/2.0/", place: "Disc golfer teeing off in Sweden" },
+  SH: { file: "KHF2.jpg", src: "https://upload.wikimedia.org/wikipedia/commons/d/d7/KHF2.jpg", by: "LGH", licence: "CC BY-SA 3.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/3.0/", place: "Short-range field shooting, Trosa-Vagnhärads Skyttegille" },
+};
+const commons = (file: string) => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replace(/ /g, "_"))}`;
+
+/*
+ * Prefetch: the photos start downloading as soon as this module loads, while the requirement data is still on its way,
+ * so the first slide is ready when the cover appears and later slides change without a blank frame.
+ * The first photo goes at high priority, the rest at low priority so they don't compete with the app's own requests.
+ * The Image objects are kept so the decoded photos stay in memory.
+ */
+const prefetched: HTMLImageElement[] = [];
+function prefetchPhotos() {
+  if (typeof window === "undefined" || prefetched.length) return;
+  Object.values(PHOTOS).forEach((p, k) => {
+    const img = new Image();
+    img.decoding = "async";
+    (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = k === 0 ? "high" : "low";
+    img.src = p.src;
+    prefetched.push(img);
+  });
+}
+prefetchPhotos();
+
+/** One sport at a time, moving on by itself; it stops while the pointer or keyboard focus is on it. */
+function SportSlides({ sports }: { sports: string[] }) {
+  const { data } = useData();
+  const [i, setI] = useState(0);
+  const [held, setHeld] = useState(false);
+  const [broken, setBroken] = useState<Record<string, boolean>>({});
+  const [still] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  const n = sports.length;
+  const go = (k: number) => setI(((k % n) + n) % n);
+  const playing = !held && !still && n > 1;
+
+  useEffect(() => {
+    if (!playing) return;
+    const t = setTimeout(() => setI((x) => (x + 1) % n), SLIDE_MS);
+    return () => clearTimeout(t);
+  }, [i, playing, n]);
+
+  if (!n) return null;
+  const code = sports[i]!;
+  const sport = data.sports[code]!;
+  const photo = broken[code] ? undefined : PHOTOS[code];
+
+  return (
+    <section className="slides" aria-roledescription="carousel" aria-label="The seven sports"
+      onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHeld(false); }}>
+      <figure className="slide" key={code} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}: ${sport.name}`} aria-live={playing ? "off" : "polite"}>
+        <div className="slide-frame">
+          {photo
+            ? <img src={photo.src} decoding="async" alt={`${sport.name}: ${photo.place}`} style={photo.focus ? { objectPosition: photo.focus } : undefined}
+                onError={() => setBroken((b) => ({ ...b, [code]: true }))} />
+            : <span className="slide-icon" aria-hidden="true" style={icon(code)} />}
+          <span className="slide-label">{sport.name}</span>
+          {photo && (
+            // The licences need the credit; it stays one hover or tab away instead of a line under the photo.
+            <figcaption className="slide-credit">
+              <span className="slide-info" aria-hidden="true">i</span>
+              <span className="slide-credit-text">
+                {photo.place}. Photo: <a href={commons(photo.file)} target="_blank" rel="noreferrer">{photo.by}</a>,{" "}
+                <a href={photo.licenceUrl} target="_blank" rel="noreferrer">{photo.licence}</a>, via Wikimedia Commons
+              </span>
+            </figcaption>
+          )}
+        </div>
+      </figure>
+
+      <div className="slide-bar" aria-hidden="true">
+        <span key={`${i}-${playing}`} className={playing ? "run" : ""} style={{ animationDuration: `${SLIDE_MS}ms` }} />
+      </div>
+
+      <div className="slide-nav">
+        <button type="button" className="slide-arrow" onClick={() => go(i - 1)} aria-label="Previous sport">←</button>
+        <div className="slide-picks" role="group" aria-label="Choose a sport">
+          {sports.map((c, k) => (
+            <button key={c} type="button" aria-pressed={k === i} aria-label={data.sports[c]!.name} title={data.sports[c]!.name} onClick={() => go(k)}>
+              <span aria-hidden="true" style={icon(c)} />
+            </button>
+          ))}
+        </div>
+        <button type="button" className="slide-arrow" onClick={() => go(i + 1)} aria-label="Next sport">→</button>
+      </div>
+    </section>
+  );
+}
