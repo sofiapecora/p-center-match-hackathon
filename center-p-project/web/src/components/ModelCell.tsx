@@ -85,7 +85,7 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
       {!result.fitting ? (
         <div className="cell-body">
           {result.zones.every((z) => z.setting === "outdoor" || z.kind === "outdoor_area") ? (
-            <p><strong>No floor fitting for this site.</strong> Outdoor areas are checked against the requirements, but not laid out. The verdicts, reasons and suggestions below still apply.</p>
+            <p><strong>No floor fitting for this site.</strong> None of its spaces has a known length and width. Add them under Your site to see the plan. The verdicts, reasons and suggestions below still apply.</p>
           ) : (
             <>
               <p><strong>No floor to fit sports on yet.</strong> The size of the space is not known. Draw its shape (any shape, not only rectangles) or type its length and width under Your site, and the plan appears here.</p>

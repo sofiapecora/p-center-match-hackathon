@@ -215,9 +215,9 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
       for (const n of known) {
         const bad = h.z.ceilingKnown && n.value! > h.roof + 0.001, c = bad ? pal.alert : col;
         b.line([[px - 0.3, n.value!, 0], [px + 0.3, n.value!, 0]], c, bad ? 3.2 : 2.4);
-        if (bad || active) b.text(px + 0.5, n.value!, 0, `${n.strength === "hard" ? "needs" : "better with"} ${n.value} m${bad ? `, hall has ${h.roof.toFixed(1)}` : ""}`, c, { size: 11, tag: true });
+        if (bad || active) b.text(px + 0.5, n.value!, 0, `${n.strength === "hard" ? "needs" : "better with"} ${n.value} m${bad ? `, hall has ${h.roof.toFixed(1)}` : ""}`, c, { size: 13, tag: true });
       }
-    } else if (d.needs.length && active) b.text(px + 0.4, 2.2, 0, "ceiling need not published", pal.maybe, { size: 11, tag: true });
+    } else if (d.needs.length && active) b.text(px + 0.4, 2.2, 0, "ceiling need not published", pal.maybe, { size: 13, tag: true });
     return b.out;
   }
 
@@ -259,7 +259,11 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
       for (const f of h.faces) list.push({ f, dx: 0, dz: 0, it: null });
       const { x0, zStart: zs, zEnd: ze, L } = h, Y = h.roof, b = makeBuilder(false, 1, 1, null);
       const outline = floorOutline(h);
-      if (outline) {
+      if (h.z.open) {
+        // Open ground: only the boundary on the ground, no walls and no roof.
+        const edge: Vec[] = outline ? [...outline, outline[0]!].map(([x, z]) => [x, 0.02, z] as Vec) : [[x0, 0.02, zs], [x0 + L, 0.02, zs], [x0 + L, 0.02, ze], [x0, 0.02, ze], [x0, 0.02, zs]];
+        b.line(edge, pal.line, 1.6, { a: 0.7 });
+      } else if (outline) {
         // Walls along every edge of the outline; only those facing away from the camera are drawn, as for a box.
         const n = outline.length;
         for (let i = 0; i < n; i++) {
@@ -286,13 +290,16 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
       for (const [x, z] of [[x0, zs], [x0 + L, zs], [x0 + L, ze], [x0, ze]] as const) b.line([[x, 0, z], [x, Y, z]], pal.line, 1, { a: 0.35 });
       }
       const zf = h.zFloor;
-      b.line([[x0 - 1.6, 0, zf], [x0 - 1.6, Y, zf]], pal.line, 2, { a: 0.9 });
-      b.line([[x0 - 2.1, Y, zf], [x0 - 1.1, Y, zf]], pal.line, 2, { a: 0.9 });
-      b.line([[x0 - 2.1, 0, zf], [x0 - 1.1, 0, zf]], pal.line, 2, { a: 0.9 });
-      b.text(x0 - 1.6, Y / 2, zf, `${h.z.name} · ${h.z.ceilingKnown ? `${h.roof.toFixed(1)} m` : "height unknown"}`, pal.line, { size: 12, tag: true });
+      if (h.z.open) b.text(x0 - 1.6, 1, zf, `${h.z.name} · open air`, pal.line, { size: 14, tag: true });
+      else {
+        b.line([[x0 - 1.6, 0, zf], [x0 - 1.6, Y, zf]], pal.line, 2, { a: 0.9 });
+        b.line([[x0 - 2.1, Y, zf], [x0 - 1.1, Y, zf]], pal.line, 2, { a: 0.9 });
+        b.line([[x0 - 2.1, 0, zf], [x0 - 1.1, 0, zf]], pal.line, 2, { a: 0.9 });
+        b.text(x0 - 1.6, Y / 2, zf, `${h.z.name} · ${h.z.ceilingKnown ? `${h.roof.toFixed(1)} m` : "height unknown"}`, pal.line, { size: 14, tag: true });
+      }
       const metres = (v: number) => `${v.toFixed(v % 1 ? 1 : 0)} m`;
-      b.text(x0 + L / 2, 0.05, ze + 0.9, metres(h.L), pal.mute, { size: 12 });
-      b.text(x0 + L + 1.6, 0.05, zf + h.W / 2, metres(h.W), pal.mute, { size: 12 });
+      b.text(x0 + L / 2, 0.05, ze + 0.9, metres(h.L), pal.mute, { size: 14 });
+      b.text(x0 + L + 1.6, 0.05, zf + h.W / 2, metres(h.W), pal.mute, { size: 14 });
       for (const f of b.out) list.push({ f, dx: 0, dz: 0, it: null });
     }
     for (let i = 0; i < halls.length - 1; i++) {
@@ -314,7 +321,7 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
       const dx = h.x0 + it.x, dz = h.zFloor + it.y;
       it.dx = dx; it.dz = dz; it.alpha = alpha;
       const moving = makeBuilder(d.rotated, 1, 1, d.key);
-      getModel(d.code).dynamic?.(moving, { time, roofY: h.z.ceilingKnown ? h.roof : Infinity, dims: { A: d.a, D: d.b }, variantKey: d.variantKey, state: it.state });
+      getModel(d.code).dynamic?.(moving, { time, roofY: h.z.ceilingKnown && !h.z.open ? h.roof : Infinity, dims: { A: d.a, D: d.b }, variantKey: d.variantKey, state: it.state });
       for (const f of faces) list.push({ f, dx, dz, it });
       for (const f of moving.out) list.push({ f, dx, dz, it });
       for (const f of markers(it, h, alpha)) list.push({ f, dx, dz, it });
