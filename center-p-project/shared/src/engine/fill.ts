@@ -11,7 +11,7 @@
  *   free floor, bottom-left first.
  */
 import type { Piece, Zone } from "../types.ts";
-import { block, outlineOf, rasterize, spots, type Pt } from "../shape.ts";
+import { block, outlineOf, polygonArea, rasterize, spots, type Pt } from "../shape.ts";
 
 export interface Box { x: number; y: number; l: number; w: number }
 /** Units placed per sport, and how many were asked for (null = auto, as many as fit). */
@@ -78,8 +78,6 @@ function floorOf(z: Zone, taken: Box[], gap: number) {
 /** Distance between the nearest edges of two boxes (0 when they touch or overlap). */
 const edgeGap = (p: Box, q: Box) => Math.hypot(Math.max(0, q.x - (p.x + p.l), p.x - (q.x + q.l)), Math.max(0, q.y - (p.y + p.w), p.y - (q.y + q.w)));
 
-/** One more a × b unit on the free floor; marks it as taken. Next to `near` (units of the same
- *  sport) when given, so a sport's units stay together; otherwise bottom-left first. */
 /** Is an l × w box at x, y (a grid corner) entirely on free, untaken floor? */
 function freeAt(f: ReturnType<typeof floorOf>, x: number, y: number, l: number, w: number): boolean {
   const m = f.mask, c = m.cell;
@@ -103,71 +101,103 @@ function besides(q: Box, l: number, w: number, gap: number, cell: number): Box[]
   ].map((p) => ({ ...p, l, w }));
 }
 
-/** One more a × b unit on the free floor; marks it as taken. Next to `near` (units of the same
- *  sport) when there is room right beside one, so a sport's units stay together; otherwise
- *  bottom-left first. Checking the places beside a unit is cheap, so large fields stay fast. */
-function placeOne(f: ReturnType<typeof floorOf>, a: number, b: number, gap: number, near: Box[] = []): Box | null {
+/** Extra space kept between the clusters of different sports, on top of the normal gap. */
+export const CLUSTER_GAP = 2;
+/** By default units are added until about this share of the floor is used: room to walk and breathe.
+ *  Numbers the user gives are placed in full. */
+export const TARGET_SHARE = 0.7;
+
+/**
+ * One more a × b unit for a sport: right beside its own units when there is room (cheap to check),
+ * otherwise the first free place bottom-left. Never closer than gap + CLUSTER_GAP to other sports.
+ */
+function placeOne(f: ReturnType<typeof floorOf>, a: number, b: number, gap: number, own: Box[], others: Box[], tidy = false): Box | null {
   const turns = (a === b ? [[a, b]] : [[a, b], [b, a]]) as [number, number][];
-  let best: Box | undefined = near
+  const apart = (p: Box) => others.every((q) => edgeGap(p, q) >= gap + CLUSTER_GAP - 1e-9);
+  // tidy (default numbers): same orientation as its units and as close to its first unit as possible,
+  // so clusters form neat rows. Given numbers pack tighter instead (left to right), so they fit when they can.
+  const first = tidy ? own[0] : undefined;
+  const turned = (p: Box) => (first && p.l !== first.l ? 1 : 0);
+  const reach = (p: Box) => (first ? Math.abs(p.x - first.x) + Math.abs(p.y - first.y) : 0);
+  let best: Box | undefined = own
     .flatMap((q) => turns.flatMap(([l, w]) => besides(q, l, w, gap, f.mask.cell)))
-    .filter((p) => freeAt(f, p.x, p.y, p.l, p.w))
-    .sort((p, q) => p.x - q.x || p.y - q.y)[0];
+    .filter((p) => freeAt(f, p.x, p.y, p.l, p.w) && apart(p))
+    .sort((p, q) => turned(p) - turned(q) || reach(p) - reach(q) || p.x - q.x || p.y - q.y)[0];
   if (!best) {
-    const closeness = (p: Box) => (near.length ? Math.min(...near.map((q) => edgeGap(p, q))) : 0);
-    // bottom-left: the first free spot per orientation is enough when nothing is near
-    const all = turns.flatMap(([l, w]) => spots(f.mask, l, w, f.used).map((p) => ({ ...p, l, w })));
-    best = near.length
-      ? all.map((p) => ({ p, d: closeness(p) })).sort((u, v) => u.d - v.d || u.p.x - v.p.x || u.p.y - v.p.y)[0]?.p
-      : all.sort((p, q) => p.x - q.x || p.y - q.y)[0];
+    for (const [l, w] of turns) {
+      const spot = spots(f.mask, l, w, f.used).map((p) => ({ ...p, l, w })).sort((p, q) => p.x - q.x || p.y - q.y).find(apart);
+      if (spot && (!best || spot.x < best.x || (spot.x === best.x && spot.y < best.y))) best = spot;
+    }
   }
   if (!best) return null;
   block(f.mask, f.used, best.x, best.y, best.l, best.w, gap);
   return best;
 }
 
+const areaOf = (z: Zone) => (outlineOf(z) ? polygonArea(outlineOf(z)!) : z.L! * z.W!);
+
 /** How many a × b units fit in the empty zone (used to prefer a hall when several are asked for). */
 export function capacity(z: Zone, a: number, b: number, gap: number, limit: number): number {
   if (!outlineOf(z)) return tile(z.L!, z.W!, a, b, gap).length;
   const f = floorOf(z, [], gap);
-  let n = 0;
-  while (n < limit && placeOne(f, a, b, gap)) n++;
-  return n;
-}
-
-/**
- * A movable sport alone in a slot of an otherwise empty hall: replace its single piece by
- * `want` units (Infinity = as many as fit).
- */
-export function fillSlot(z: Zone, c: string, rect: readonly [number, number], gap: number, want: number): Piece[] {
-  if (!outlineOf(z)) {
-    const units = tile(z.L!, z.W!, rect[0], rect[1], gap);
-    return firstUnits(units, Math.min(want, units.length), z.L!, z.W!).map((p) => ({ c, ...p }));
-  }
-  const f = floorOf(z, [], gap);
-  const out: Piece[] = [];
+  const out: Box[] = [];
   let p: Box | null;
-  while (out.length < want && (p = placeOne(f, rect[0], rect[1], gap, out))) out.push({ c, ...p });
-  return out;
+  while (out.length < limit && (p = placeOne(f, a, b, gap, out, []))) out.push(p);
+  return out.length;
 }
 
 /**
- * Fixed installations sharing a hall: add units of each sport already there, round-robin, until
- * every sport has what was asked for or nothing more fits. Each new unit goes next to the units of
- * its own sport, so a sport's units form one cluster. Existing pieces never move.
+ * Grows each sport already in a layer (the fixed installations, or one evening slot) unit by unit:
+ * sports take turns, so a mix of sports ends up in similar numbers; each sport grows as one cluster
+ * with space between clusters. Sports without a number stop at TARGET_SHARE of the floor; given
+ * numbers are placed in full when they fit. `blockers` are pieces of other layers to keep clear of.
  */
-export function fillFixed(z: Zone, fixed: Piece[], rectOf: (c: string) => readonly [number, number], gap: number,
-  want: (c: string) => number): Piece[] {
-  const f = floorOf(z, fixed, gap);
-  const out = [...fixed];
-  const codes = [...new Set(fixed.map((p) => p.c))];
+function growLayer(z: Zone, layer: Piece[], blockers: Piece[], rectOf: (c: string) => readonly [number, number],
+  gap: number, want: (c: string) => number): Piece[] {
+  const f = floorOf(z, [...layer, ...blockers], gap);
+  const out = [...layer];
+  const codes = [...new Set(layer.map((p) => p.c))];
+  const budget = TARGET_SHARE * areaOf(z);
+  let used = [...layer, ...blockers].reduce((sum, p) => sum + p.l * p.w, 0);
   const count = (c: string) => out.filter((p) => p.c === c).length;
+  // Sports without a number stop together once one of them reaches the floor budget (or has no
+  // room left), so the mix stays in similar numbers; given numbers keep going until reached.
+  let defaultsDone = false;
   for (let added = true; added;) {
     added = false;
+    let budgetHit = false;
     for (const c of codes) {
-      if (count(c) >= want(c)) continue;
-      const p = placeOne(f, rectOf(c)[0], rectOf(c)[1], gap, out.filter((q) => q.c === c));   // next to its own units
-      if (p) { out.push({ c, ...p }); added = true; }
+      const [a, b] = rectOf(c), byDefault = !Number.isFinite(want(c));
+      if (count(c) >= want(c) || (byDefault && defaultsDone)) continue;
+      if (byDefault && used + a * b > budget) { budgetHit = true; continue; }    // default: leave room
+      const p = placeOne(f, a, b, gap, out.filter((q) => q.c === c), [...out.filter((q) => q.c !== c), ...blockers], byDefault);
+      if (p) { out.push({ c, ...p }); used += a * b; added = true; } else if (byDefault) budgetHit = true;
     }
+    if (budgetHit) defaultsDone = true;
   }
   return out;
+}
+
+/**
+ * Units for one hall. Fixed installations first (kept clear of every evening's sports, since they
+ * stay all week), then each evening slot (kept clear of the fixed installations). A single sport
+ * alone in an empty rectangular hall gets the best grid pattern instead, taken in order so adding
+ * a unit never moves the others.
+ */
+export function fillHall(z: Zone, fixed: Piece[], slots: Piece[][], rectOf: (c: string) => readonly [number, number],
+  gap: number, want: (c: string) => number): { fixed: Piece[]; slots: Piece[][] } {
+  const allSlots = slots.flat();
+  const newFixed = fixed.length ? growLayer(z, fixed, allSlots, rectOf, gap, want) : fixed;
+  const newSlots = slots.map((slot) => {
+    if (!slot.length) return slot;
+    const codes = new Set(slot.map((p) => p.c));
+    if (codes.size === 1 && !newFixed.length && !outlineOf(z)) {
+      const c = slot[0]!.c, [a, b] = rectOf(c);
+      const units = tile(z.L!, z.W!, a, b, gap);
+      const room = Number.isFinite(want(c)) ? want(c) : Math.max(1, Math.floor((TARGET_SHARE * areaOf(z)) / (a * b)));
+      return firstUnits(units, Math.min(room, units.length), z.L!, z.W!).map((p) => ({ c, ...p }));
+    }
+    return growLayer(z, slot, newFixed, rectOf, gap, want);
+  });
+  return { fixed: newFixed, slots: newSlots };
 }

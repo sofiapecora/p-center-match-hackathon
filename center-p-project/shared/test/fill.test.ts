@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyze, defaultOptions, fromSample, type EngineOptions, type Piece, type SiteCard } from "../src/index.ts";
-import { tile } from "../src/engine/fill.ts";
+import { CLUSTER_GAP, TARGET_SHARE, fillHall, tile } from "../src/engine/fill.ts";
 import { loadData, readJson } from "../../server/src/data.ts";
 
 const data = loadData();
@@ -49,9 +49,9 @@ describe("tiling identical units", () => {
 });
 
 describe("units per sport in the engine", () => {
-  it("auto fills each placed sport as far as the floor allows", () => {
+  it("by default fills a lot of the floor but leaves room (about 70%)", () => {
     const r = assertValid(sample(), opts({ permanentAllowed: "yes", enabledSports: ["PB"] }));
-    expect(r.plan.units!.PB).toEqual({ placed: 5, requested: null });
+    expect(r.plan.units!.PB).toEqual({ placed: 4, requested: null });               // 5 would use 76% of Hall B
   });
 
   it("places exactly the number asked for", () => {
@@ -102,7 +102,7 @@ describe("given numbers: stable, clustered, nothing else grows", () => {
     const r = assertValid(sample(), opts({ permanentAllowed: "yes", enabledSports: ["PB", "AR"], counts: { AR: 1 }, fillRest: "one" }));
     expect(r.plan.units!.PB).toEqual({ placed: 1, requested: 1 });
     const auto = analyze(sample(), data, opts({ permanentAllowed: "yes", enabledSports: ["PB", "AR"], counts: { AR: 1 } }));
-    expect(auto.plan.units!.PB!.placed).toBe(5);                                  // default: as many as fit
+    expect(auto.plan.units!.PB!.placed).toBe(4);                                  // default: fill up to ~70%
   });
 
   it("units of one sport stay next to each other", () => {
@@ -111,5 +111,34 @@ describe("given numbers: stable, clustered, nothing else grows", () => {
     expect(pieces).toHaveLength(4);
     const gapTo = (p: Piece, q: Piece) => Math.hypot(Math.max(0, q.x - (p.x + p.l), p.x - (q.x + q.l)), Math.max(0, q.y - (p.y + p.w), p.y - (q.y + q.w)));
     for (const p of pieces) expect(Math.min(...pieces.filter((q) => q !== p).map((q) => gapTo(p, q)))).toBeLessThanOrEqual(GAP + 0.5);
+  });
+});
+
+
+describe("a mix of sports in one hall", () => {
+  const hall = { id: "H", name: "Hall", kind: "hall" as const, L: 60, W: 40, stand_sides: 0 as const } as never;
+  const rectOf = (c: string): readonly [number, number] => (c === "A" ? [10, 8] : [12, 6]);
+  const start = [{ c: "A", x: 0, y: 0, l: 10, w: 8 }, { c: "B", x: 40, y: 0, l: 12, w: 6 }];
+  const gapTo = (p: Piece, q: Piece) => Math.hypot(Math.max(0, q.x - (p.x + p.l), p.x - (q.x + q.l)), Math.max(0, q.y - (p.y + p.w), p.y - (q.y + q.w)));
+
+  it("grows the sports in similar numbers, as clusters with space between them", () => {
+    const { fixed } = fillHall(hall, start, [[], [], []], rectOf, GAP, () => Infinity);
+    const a = fixed.filter((p) => p.c === "A"), b = fixed.filter((p) => p.c === "B");
+    expect(Math.abs(a.length - b.length)).toBeLessThanOrEqual(1);
+    expect(a.length).toBeGreaterThan(3);
+    for (const p of a) for (const q of b) expect(gapTo(p, q)).toBeGreaterThanOrEqual(GAP + CLUSTER_GAP - 1e-9);
+    expect(fixed.reduce((s, p) => s + p.l * p.w, 0)).toBeLessThanOrEqual(TARGET_SHARE * 60 * 40);
+  });
+
+  it("places given numbers exactly", () => {
+    const { fixed } = fillHall(hall, start, [[], [], []], rectOf, GAP, (c) => (c === "A" ? 3 : 5));
+    expect(fixed.filter((p) => p.c === "A")).toHaveLength(3);
+    expect(fixed.filter((p) => p.c === "B")).toHaveLength(5);
+  });
+
+  it("keeps fixed installations clear of the evening sports", () => {
+    const evening = [{ c: "E", x: 20, y: 20, l: 15, w: 15 }];
+    const { fixed } = fillHall(hall, start, [evening, [], []], (c): readonly [number, number] => (c === "E" ? [15, 15] : rectOf(c)), GAP, () => 6);
+    for (const p of fixed) expect(gapTo(p, evening[0]!)).toBeGreaterThanOrEqual(GAP - 1e-9);
   });
 });
