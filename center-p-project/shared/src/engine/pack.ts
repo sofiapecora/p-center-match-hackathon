@@ -2,6 +2,15 @@ import { RANK, type HallPlan, type Piece, type Plan, type Verdict, type Zone } f
 import { fits } from "./gates.ts";
 import { block, outlineOf, rasterize, spots, type Mask } from "../shape.ts";
 import { pairOf, variantOf, type Ctx } from "./context.ts";
+import { capacity, fillFixed, fillSlot, type UnitCount } from "./fill.ts";
+
+/** Units to place for a sport: the number asked for, Infinity for "as many as fit" (0 or default),
+ *  or 1 for a sport without a number once the user works with given numbers (`fillRest: "one"`). */
+export const wanted = (ctx: Pick<Ctx, "options">, c: string): number => {
+  const n = ctx.options.counts?.[c];
+  if (n === undefined) return ctx.options.fillRest === "one" ? 1 : Infinity;
+  return n > 0 ? n : Infinity;
+};
 
 interface Hall {
   z: Zone; L: number; W: number; cols: { x: number; w: number; y: number }[]; fixed: Piece[]; slots: Piece[][]; xEnd: number;
@@ -155,8 +164,11 @@ function packOnce(ctx: Ctx, codes: string[], zones: Zone[], order: number[], ver
         if (spot) options.push({ h, s, spot: { x: spot.x, y: spot.y, l: spot.l, w: spot.w }, col: spot.col });
       });
     }
-    // Best verdict first, then the earliest time slot, so sports that may share a room fill one evening together.
-    options.sort((a, b) => RANK[verdictIn(c, a.h.z.id)] - RANK[verdictIn(c, b.h.z.id)] || a.s - b.s);
+    // Best verdict first; when several units are asked for, the hall where more of them fit; then the
+    // earliest time slot, so sports that may share a room fill one evening together.
+    const want = wanted(ctx, c);
+    const room = (h: Hall) => (Number.isFinite(want) && want > 1 && !h.shape ? Math.min(want, capacity(h.z, rect[0], rect[1], gap, want)) : 0);
+    options.sort((a, b) => RANK[verdictIn(c, a.h.z.id)] - RANK[verdictIn(c, b.h.z.id)] || room(b.h) - room(a.h) || a.s - b.s);
     if (!options.length) {
       const fits1 = (h: Hall) => verdictIn(c, h.z.id) !== "NS" && (h.shape ? shapeSpots(h, rect).length > 0 : fits(rect, freeLength(h, gap), h.W));
       const taken = halls.some((h) => h.fixed.length) && halls.every((h) => h.fixed.length || !fits1(h));
@@ -177,12 +189,25 @@ function packOnce(ctx: Ctx, codes: string[], zones: Zone[], order: number[], ver
 /** Try every hall order for the fixed installations and keep the plan that places the most sports. */
 export function pack(ctx: Ctx, codes: string[], verdictIn: VerdictIn): Plan {
   const zones = packable(ctx.zones);
-  if (!zones.length) return { halls: [], unplaced: [] };
+  if (!zones.length) return { halls: [], unplaced: [], units: {} };
   let best: ReturnType<typeof packOnce> | null = null;
   for (const order of orders(zones.length)) {
     const p = packOnce(ctx, codes, zones, order, verdictIn);
     if (!best || p.unplaced.length < best.unplaced.length) best = p;
   }
-  const halls: HallPlan[] = best!.halls.map((h) => ({ zoneId: h.z.id, fixed: h.fixed, slots: h.slots }));
-  return { halls, unplaced: best!.unplaced };
+  const gap = ctx.data.config.gap_m;
+  const rectOf = (c: string) => variantOf(ctx, c).rect_m;
+  const want = (c: string) => wanted(ctx, c);
+  // Fill: where the packer put one unit, put as many as asked for, or as many as fit.
+  const halls: HallPlan[] = best!.halls.map((h) => ({
+    zoneId: h.z.id,
+    fixed: h.fixed.length ? fillFixed(h.z, h.fixed, rectOf, gap, want) : h.fixed,
+    slots: h.slots.map((slot) => (slot.length === 1 && !h.fixed.length ? fillSlot(h.z, slot[0]!.c, rectOf(slot[0]!.c), gap, want(slot[0]!.c)) : slot)),
+  }));
+  const units: Record<string, UnitCount> = {};
+  for (const p of halls.flatMap((h) => [...h.fixed, ...h.slots.flat()])) {
+    units[p.c] ??= { placed: 0, requested: Number.isFinite(want(p.c)) ? want(p.c) : null };
+    units[p.c]!.placed++;
+  }
+  return { halls, unplaced: best!.unplaced, units };
 }

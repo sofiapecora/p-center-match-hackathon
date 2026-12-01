@@ -3,7 +3,10 @@ import { parseLocation, type PermanentAllowed, type Project } from "@cpm/shared"
 import { Segmented } from "./common.tsx";
 import { LocationPicker } from "./LocationPicker.tsx";
 
-export interface UploadRequest { files: File[]; text: string; location: { lat: number; lng: number } | null; permanent: PermanentAllowed; projectType: Project["type"] }
+export interface UploadRequest { files: File[]; text: string; urls: string[]; location: { lat: number; lng: number } | null; permanent: PermanentAllowed; projectType: Project["type"] }
+
+/** http(s) links, one per line (spaces or commas also work). */
+const parseLinks = (raw: string) => [...new Set(raw.split(/[\s,]+/).filter((u) => /^https?:\/\/\S+$/i.test(u)))];
 
 const ACCEPT = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
 const EXAMPLES: [string, string][] = [
@@ -22,6 +25,7 @@ export function InputRail({ busy, canRead, planReader, onRead, onManual, onSampl
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [text, setText] = useState("");
+  const [links, setLinks] = useState("");
   const [place, setPlace] = useState("");
   const [placeNote, setPlaceNote] = useState("");
   const [type, setType] = useState<Project["type"]>("existing_hall");
@@ -34,7 +38,9 @@ export function InputRail({ busy, canRead, planReader, onRead, onManual, onSampl
     setHint(ok.length < [...list].length ? "Only PDF, PNG, JPEG and WebP files can be read." : "");
   };
   const location = place.trim() ? parseLocation(place) : null;
-  const hasInput = files.length > 0 || !!text.trim() || (planReader && !!location);
+  const urls = parseLinks(links);
+  const badLinks = links.trim() !== "" && urls.length === 0;
+  const hasInput = files.length > 0 || !!text.trim() || urls.length > 0 || (planReader && !!location);
 
   const locate = () => {
     if (!navigator.geolocation) { setPlaceNote("This browser has no location service."); return; }
@@ -46,10 +52,10 @@ export function InputRail({ busy, canRead, planReader, onRead, onManual, onSampl
   };
 
   const submit = () => {
-    if (!hasInput) { setHint(planReader ? "Describe the site, add a file or pick a location first, or try an example below." : "Describe the site or add a file first, or try an example below."); return; }
-    if (!canRead) { setHint("Reading text and files is not available right now. Enter the size by hand instead."); return; }
+    if (!hasInput) { setHint(planReader ? "Describe the site, add a file or a website link, or pick a location first, or try an example below." : "Describe the site, add a file or a website link first, or try an example below."); return; }
+    if (!canRead) { setHint("Reading text, files and links needs an API key on the server: set ANTHROPIC_API_KEY, or ANTHROPIC_AUTH_TOKEN with ANTHROPIC_BASE_URL, in center-p-project/.env and restart it. Or enter the size by hand."); return; }
     setHint("");
-    onRead({ files, text, location, permanent, projectType: type });
+    onRead({ files, text, urls: urls.slice(0, 3), location, permanent, projectType: type });
   };
   return (
     <div className="cell-body stack">
@@ -70,6 +76,11 @@ export function InputRail({ busy, canRead, planReader, onRead, onManual, onSampl
           <strong>Drop plans or fact sheets here</strong>
           <span>or <u>browse</u> · PDF, PNG, JPEG or WebP, up to 5 files</span>
         </label>
+        <label className="field">Website links (venue or municipal pages, fact sheet links)
+          <textarea rows={2} value={links} onChange={(e) => { setLinks(e.target.value); setHint(""); }} placeholder="https://fyrishov.se/idrott/hallar/hall-b/" />
+        </label>
+        {badLinks && <p className="small">Start each link with http:// or https://.</p>}
+        {urls.length > 3 && <p className="small">Only the first 3 links are read.</p>}
         {files.length > 0 && (
           <ul className="file-list">{files.map((f, i) => (
             <li key={`${f.name}-${i}`}><span>{f.name}</span><button type="button" className="sd-edit" onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}>Remove</button></li>

@@ -12,8 +12,8 @@ The frontend and backend communicate only over HTTP.
 
 | Endpoint | In | Out |
 |---|---|---|
-| `POST /api/chat` | `ChatRequest`: `pdfs` (base64), `images` (base64 PNG/JPG), `text`, `location`, optional `pdf_names`/`image_names`, `analyze`. All optional, at least one needed. | `ChatResponse`: one `SiteCard` per hall/room/area, a `facility` card, floor plan reports, and (if `analyze`) a `VenueAnalysisResult` per site |
-| `POST /api/chat/upload` | Same as `/api/chat` with upload boxes: `pdfs`, `images` (PNG/JPG), `text`, `location`, `analyze` | `ChatResponse` |
+| `POST /api/chat` | `ChatRequest`: `pdfs` (base64), `images` (base64 PNG/JPG), `urls`, `text`, `location`, optional `pdf_names`/`image_names`, `analyze`. All optional, at least one needed. | `ChatResponse`: one `SiteCard` per hall/room/area, a `facility` card, floor plan reports, and (if `analyze`) a `VenueAnalysisResult` per site |
+| `POST /api/chat/upload` | Same as `/api/chat` with upload boxes: `pdfs`, `images` (PNG/JPG), `urls` (one per line), `text`, `location`, `analyze` | `ChatResponse` |
 | `POST /api/venue-analysis` | `VenueAnalysisRequest` (free-text venue) | `VenueAnalysisResult` |
 
 ## Document ingestion (`backend/ingest/`)
@@ -38,6 +38,12 @@ PDF / PNG / JPG
   ventilation, sound, lighting, power, spectators, neighbours, hours/current use, parking,
   public transport, alterations). Rigging, loading docks, lift sizes, internet, owners and
   planning process are skipped.
+- Web pages (`urls`, `backend/web.py`): the page text (menus, scripts, footers removed) goes
+  through the same text selection as a PDF page (provenance `stated`, source = the URL). Up to
+  3 linked PDFs (factsheets, plans: keyword match) and 3 plan-like images are downloaded and
+  processed like uploads. A link straight to a PDF/image is handled as that file. Only public
+  http(s) addresses (also after redirects), 20 MB / 20 s limits. JavaScript-only pages give
+  little text (warning).
 - The user's text (`text`) is a source too: e.g. "50 parkeringsplatser" ends up on the card.
 - `location` (coordinates, Google Maps or OpenStreetMap link) runs the map lookup
   (`backend/map_tool.py`) in parallel with the document parsing. Requirement-relevant

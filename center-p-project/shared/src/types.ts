@@ -72,14 +72,25 @@ export interface Project {
 export interface FieldConflict { field: string; candidates: { value: string; source: string }[]; resolved?: boolean }
 export interface SiteCard { project: Project; zones: Zone[]; shared_support: string[]; missing: string[]; conflicts: FieldConflict[]; notes: string[] }
 
-export interface EngineOptions { permanentAllowed: PermanentAllowed; format: Record<string, string>; enabledSports: string[]; slotCount: number }
+export interface EngineOptions {
+  permanentAllowed: PermanentAllowed; format: Record<string, string>; enabledSports: string[]; slotCount: number;
+  /** Units wanted per sport (e.g. AR: 2 ranges). 0 = as many as fit. Missing: see `fillRest`. */
+  counts?: Record<string, number>;
+  /** Sports without a number in `counts`: "max" (default) = as many as fit, "one" = a single unit.
+   *  Set to "one" once the user gives numbers, so nothing else grows on its own. */
+  fillRest?: "max" | "one";
+}
 
 export interface Check { recordId: string; field: string; strength: "hard" | "soft" | "unknown"; result: "pass" | "fail" | "unknown"; need: string; site: string }
 export interface Assessment { verdict: Verdict; checks: Check[]; notes: string[] }
 export interface SportResult { verdict: Verdict; bestZoneId: string; variantKey: string; perZone: Record<string, Assessment> }
 export interface Piece { c: string; x: number; y: number; l: number; w: number }
 export interface HallPlan { zoneId: string; fixed: Piece[]; slots: Piece[][] }
-export interface Plan { halls: HallPlan[]; unplaced: [string, string][] }
+export interface Plan {
+  halls: HallPlan[]; unplaced: [string, string][];
+  /** Per placed sport: units on the floor and units asked for (null = as many as fit). */
+  units?: Record<string, { placed: number; requested: number | null }>;
+}
 export interface Candidate { sports: string[]; verdicts: Verdict[]; worst: Verdict; score: number; conditionalPairs: number; plan: Plan; description: string }
 export interface JudgementCheck { recordId: string; status: "pass" | "fail" | "unknown" | "not_applicable"; reason: string; siteField: string }
 export interface EngineResult {

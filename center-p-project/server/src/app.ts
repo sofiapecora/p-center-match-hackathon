@@ -9,6 +9,7 @@ import { ROOT, loadData, readJson } from "./data.ts";
 import { LlmError } from "./llm/client.ts";
 import { InputError, extractSite } from "./llm/extract.ts";
 import { IngestUnavailable, ingestAvailable, ingestSite } from "./input/ingest.ts";
+import { WebFetchError, fetchWebSources, parseUrls, type WebPage } from "./input/web.ts";
 import { judgeTextRecords } from "./llm/judge.ts";
 import { explain } from "./llm/explain.ts";
 import { answer } from "./llm/ask.ts";
@@ -30,7 +31,7 @@ function stream(res: Response) {
   return { event, signal: abort.signal, progress: (message: string) => event("progress", { message }), end: () => res.end() };
 }
 
-const publicMessage = (error: unknown) => (error instanceof LlmError || error instanceof InputError ? error.message : "The server hit an unexpected error.");
+const publicMessage = (error: unknown) => (error instanceof LlmError || error instanceof InputError || error instanceof WebFetchError ? error.message : "The server hit an unexpected error.");
 const wantsDemo = (req: Request) => config.demo || req.query.demo === "1" || req.body?.demo === true || req.body?.demo === "1";
 
 /** The server always recomputes the engine; it never trusts verdicts sent by the browser. */
@@ -78,18 +79,32 @@ export function createApp() {
         const permanent = ["yes", "no"].includes(req.body.permanent) ? req.body.permanent : "unknown";
         const type = siteCardSchema.shape.project.shape.type.catch("existing_hall").parse(req.body.projectType);
         const project = { type, permanent_installations_allowed: permanent, location, free_text: text || undefined } as const;
+        const urls = parseUrls(req.body.urls).slice(0, config.maxUrls);
         let out;
         try {
-          // The team's Python plan reader first; the built-in reader when it is not running.
-          out = { ...(await ingestSite(files, text, project, sse.progress, sse.signal)), reader: "plan reader" };
+          // The team's Python plan reader first (it also fetches the website links); the built-in reader when it is not running.
+          out = { ...(await ingestSite(files, text, project, sse.progress, sse.signal, urls)), reader: "plan reader" };
         } catch (error) {
           if (!(error instanceof IngestUnavailable)) throw error;
           sse.progress(`${error.message} Using the built-in reader.`);
-          out = { ...(await extractSite(files, text, project, sse.progress, sse.signal)), reader: "built-in" };
+          let webPages: WebPage[] = [];
+          if (urls.length) {
+            try {
+              sse.progress(`Fetching ${urls.length} website link(s).`);
+              const web = await fetchWebSources(urls, sse.signal);
+              webPages = web.pages;
+              files.push(...web.files);
+              for (const w of web.warnings) sse.progress(`Website: ${w}`);
+            } catch (webError) {
+              if (!(webError instanceof WebFetchError)) throw webError;
+              sse.progress(`${webError.message} Website links are skipped.`);
+            }
+          }
+          out = { ...(await extractSite(files, text, project, sse.progress, sse.signal, webPages)), reader: "built-in" };
         }
         sse.event("result", { ...out, source: "llm", totalMs: Date.now() - started });
       } catch (error) {
-        if (!(error instanceof LlmError || error instanceof InputError)) log.error({ error: (error as Error).name }, "extract failed");
+        if (!(error instanceof LlmError || error instanceof InputError || error instanceof WebFetchError)) log.error({ error: (error as Error).name }, "extract failed");
         sse.event("error", { stage: "extract", message: publicMessage(error) });
       } finally {
         // Uploads live only in memory and are dropped here; nothing is written to disk.

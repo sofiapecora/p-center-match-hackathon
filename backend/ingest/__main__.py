@@ -26,6 +26,7 @@ def main() -> None:
     ap.add_argument("files", nargs="*", type=Path, help="PDF/PNG/JPG files (optional with --text)")
     ap.add_argument("--text", default=None, help="free-text description from the user")
     ap.add_argument("--location", default=None, help="Google Maps link or 'lat, lon'")
+    ap.add_argument("--url", action="append", default=[], help="web page about the site (repeatable)")
     ap.add_argument("--out", type=Path, default=None, help="write the response JSON here")
     ap.add_argument("--analyze", action="store_true", help="also run the venue analysis per site")
     ap.add_argument("--no-llm", action="store_true", help="offline: keyword filter only, no site cards")
@@ -35,7 +36,7 @@ def main() -> None:
     args = ap.parse_args()
 
     bundle, response = run(args.files, args.text, args.location, analyze=args.analyze,
-                           use_llm=not args.no_llm, use_cache=not args.no_cache)
+                           use_llm=not args.no_llm, use_cache=not args.no_cache, urls=args.url)
 
     for d in bundle.docs:
         print(f"{d.file}: {d.pages} pages, kinds={d.page_kinds}")

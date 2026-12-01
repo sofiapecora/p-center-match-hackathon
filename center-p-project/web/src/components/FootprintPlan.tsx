@@ -38,12 +38,12 @@ export function FootprintPlan({ result, slot, width }: { result: EngineResult; s
         {/* dimension line with a tick every 5 m */}
         <line x1={MARGIN} x2={MARGIN + fw} y1={end + 10} y2={end + 10} stroke="var(--ink)" />
         {ticks.map((m) => <g key={m}><line x1={MARGIN + m * k} x2={MARGIN + m * k} y1={end + 6} y2={end + 14} stroke="var(--ink)" /><text x={MARGIN + m * k} y={end + 26} fontSize="11" textAnchor="middle">{m}</text></g>)}
-        {pieces.map((p) => {
+        {pieces.map((p, i) => {
           const px = MARGIN + p.x * k, py = floor + p.y * k, pw = p.l * k, ph = p.w * k;
           const ifAllowed = p.fixed && result.options.permanentAllowed === "unknown";
           const name = data.sports[p.c]?.name ?? p.c, big = pw > name.length * 9 + 16 && pw > 130 && ph > 46;
           return (
-            <g key={p.c}>
+            <g key={`${p.c}-${i}`}>
               <rect x={px} y={py} width={pw} height={ph} fill={`var(--${p.c}, var(--ink-2))`} fillOpacity={ifAllowed ? 0.08 : 0.24} stroke={`var(--${p.c}, var(--ink-2))`} strokeWidth="3" strokeDasharray={ifAllowed ? "8 5" : undefined} />
               <text x={px + pw / 2} y={py + ph / 2 + (big ? -3 : 4)} fontSize={big ? 15 : 13} fontWeight="600" textAnchor="middle">{big ? name : name.split(" ")[0]}</text>
               {big && <text x={px + pw / 2} y={py + ph / 2 + 16} fontSize="12" textAnchor="middle">{p.l} × {p.w} m{ifAllowed ? " · if allowed" : ""}</text>}
@@ -67,8 +67,12 @@ export function FootprintPlan({ result, slot, width }: { result: EngineResult; s
 export function describePlan(result: EngineResult, slot: number, name: (c: string) => string, slotName: string): string {
   const halls = result.plan.halls.map((h) => {
     const z = result.zones.find((x) => x.id === h.zoneId)!;
-    const fixed = h.fixed.map((p) => `${name(p.c)} (fixed, ${p.l} by ${p.w} metres)`);
-    const moving = (h.slots[slot] ?? []).map((p) => `${name(p.c)} (${p.l} by ${p.w} metres)`);
+    const units = (list: typeof h.fixed, fixed: boolean) => [...new Set(list.map((p) => p.c))].map((c) => {
+      const mine = list.filter((p) => p.c === c), p = mine[0]!;
+      return `${mine.length > 1 ? `${mine.length} × ` : ""}${name(c)} (${fixed ? "fixed, " : ""}${p.l} by ${p.w} metres${mine.length > 1 ? " each" : ""})`;
+    });
+    const fixed = units(h.fixed, true);
+    const moving = units(h.slots[slot] ?? [], false);
     return `${z.name}: ${[...fixed, ...moving].join(", ") || "free"}`;
   });
   return `Floor fitting, ${slotName}. ${halls.join(". ")}.`;

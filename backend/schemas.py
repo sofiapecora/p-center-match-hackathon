@@ -25,6 +25,11 @@ class ChatRequest(BaseModel):
     pdfs: list[str] = Field(default_factory=list, description="Base64 PDF documents")
     pdf_names: list[str] = Field(default_factory=list, description="Optional file names, same order as pdfs")
     image_names: list[str] = Field(default_factory=list, description="Optional file names, same order as images")
+    urls: list[str] = Field(
+        default_factory=list,
+        description="Web pages about the site (venue page, municipal page, link to a PDF/plan)",
+        examples=[["https://fyrishov.se/idrott/hallar/hall-b/"]],
+    )
     location: str | None = Field(
         default=None,
         description="Where the site is: a Google Maps link or coordinates 'lat, lon' (e.g. '59.8586, 17.6389')",
@@ -42,6 +47,15 @@ class ChatRequest(BaseModel):
             except binascii.Error as exc:
                 raise ValueError(f"images[{index}] is not valid base64") from exc
         return images
+
+    @field_validator("urls")
+    @classmethod
+    def urls_must_be_http(cls, urls: list[str]) -> list[str]:
+        urls = [u.strip() for u in urls if u.strip()]
+        for index, url in enumerate(urls):
+            if not url.lower().startswith(("http://", "https://")):
+                raise ValueError(f"urls[{index}] must start with http:// or https://")
+        return urls
 
     @field_validator("pdfs")
     @classmethod
@@ -180,6 +194,42 @@ class VenueAnalysisResult(BaseModel):
         "marked tentative, and the measurement that would confirm them), and names the missing information. "
         "No lists, no JSON."
     ))
+
+
+class WebFetchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    urls: list[str] = Field(min_length=1, max_length=5, description="Web pages to fetch (http/https)")
+
+    @field_validator("urls")
+    @classmethod
+    def urls_must_be_http(cls, urls: list[str]) -> list[str]:
+        urls = [u.strip() for u in urls if u.strip()]
+        if not urls:
+            raise ValueError("give at least one URL")
+        for index, url in enumerate(urls):
+            if not url.lower().startswith(("http://", "https://")):
+                raise ValueError(f"urls[{index}] must start with http:// or https://")
+        return urls
+
+
+class WebPage(BaseModel):
+    name: str = Field(description="Short name: host + path of the final address")
+    text: str = Field(description="Main text of the page (menus, scripts, footers removed)")
+
+
+class WebFile(BaseModel):
+    name: str
+    kind: Literal["pdf", "image"]
+    data_b64: str = Field(description="Base64 of the PDF or PNG/JPEG (web images are converted)")
+
+
+class WebFetchResponse(BaseModel):
+    """Raw material from web pages, for any client that reads it itself (e.g. the web app server)."""
+
+    pages: list[WebPage]
+    files: list[WebFile]
+    warnings: list[str] = Field(default_factory=list)
 
 
 class MapLocationRequest(BaseModel):

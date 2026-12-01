@@ -14,6 +14,7 @@ from backend.ingest.site_card import (
 )
 from backend.location import fill_from_map, map_site_facts, parse_location
 from backend.map_tool import analyze_location, location_text
+from backend.web import fetch_urls
 from backend.schemas import (
     ChatRequest, ChatResponse, MapLocationRequest, PlanSpaceSummary, PlanSummary, VenueAnalysisRequest,
 )
@@ -35,15 +36,15 @@ def _files(request: ChatRequest) -> list[InputFile]:
 def handle_chat(request: ChatRequest, use_cache: bool = True) -> ChatResponse:
     user_text = "\n".join(t.strip() for t in request.text if t.strip()) or None
     has_location = bool(request.location and request.location.strip())
-    if not (request.pdfs or request.images or user_text or has_location):
-        raise HTTPException(status_code=422, detail="Give at least one of: pdfs/files, text or location.")
+    if not (request.pdfs or request.images or request.urls or user_text or has_location):
+        raise HTTPException(status_code=422, detail="Give at least one of: pdfs, images, urls, text or location.")
     _, response = run(_files(request), user_text, request.location, analyze=request.analyze,
-                      use_llm=request.use_llm, use_cache=use_cache)
+                      use_llm=request.use_llm, use_cache=use_cache, urls=request.urls)
     return response
 
 
 def run(files: list, user_text: str | None, location_input: str | None, analyze: bool = False,
-        use_llm: bool = True, use_cache: bool = True):
+        use_llm: bool = True, use_cache: bool = True, urls: list[str] | None = None):
     """Shared by the API and the CLI. Returns (ParsedBundle, ChatResponse)."""
     location = parse_location(location_input)
     warnings: list[str] = []
@@ -54,6 +55,10 @@ def run(files: list, user_text: str | None, location_input: str | None, analyze:
     if location_input and location_input.strip():
         map_future = executor.submit(analyze_location, MapLocationRequest(location=location_input.strip()))
     try:
+        if urls:                     # web pages -> text documents + linked PDFs/plans (while the map runs)
+            web = fetch_urls(urls)
+            files = list(files) + web.files
+            warnings.extend(f"web: {w}" for w in web.warnings)
         bundle = parse_inputs(files, user_text, use_llm=use_llm, use_cache=use_cache)
         map_features = _map_result(map_future, warnings)
     finally:

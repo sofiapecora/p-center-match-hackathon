@@ -416,7 +416,10 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
       if (v[2] < NEAR) continue;
       const q = toScreen(v), mark = d.verdict === "WI" ? "OK?" : d.verdict === "MI" ? "?" : "NO";
       const hotPlate = hover === d.key || pinned === d.key;
-      const label = hotPlate && W >= 560 ? `${d.name}  ${d.l} × ${d.w} m` : d.name;
+      // One plate per sport and hall ("5 × Pool and billiards"); other units only when pointed at.
+      if (d.unit > 0 && !hotPlate) continue;
+      const name = d.units > 1 && !hotPlate ? `${d.units} × ${d.name}` : d.name;
+      const label = hotPlate && W >= 560 ? `${name}  ${d.l} × ${d.w} m` : name;
       c.font = `600 12px ${MONO}`;
       const bw = c.measureText(label).width + 20 + 34, bh = 24;
       let x = clamp(q[0] - bw / 2, 2, Math.max(2, W - bw - 2)), y = q[1] - bh / 2;
