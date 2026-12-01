@@ -53,7 +53,7 @@ export function InputRail({ busy, canRead, planReader, onRead, onManual, onSampl
   };
   return (
     <div className="cell-body stack">
-      <p className="small dim">Describe a hall or site, or upload its plans or fact sheet. It is checked against the seven precision sports in Center P.</p>
+      <p className="small dim">Describe a hall or site, upload its plans or fact sheet, or pick it on the map. It is checked against the seven precision sports in Center P.</p>
       <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <label className="field">Describe the site
           <textarea value={text} maxLength={5000} onChange={(e) => { setText(e.target.value); setHint(""); }} placeholder="A former warehouse, 30 by 18 metres, ceiling about 6 m, concrete floor" />
@@ -75,6 +75,18 @@ export function InputRail({ busy, canRead, planReader, onRead, onManual, onSampl
             <li key={`${f.name}-${i}`}><span>{f.name}</span><button type="button" className="sd-edit" onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}>Remove</button></li>
           ))}</ul>
         )}
+        <div className="field"><span className="small dim">Location (optional)</span>
+          <LocationPicker value={location} onChange={(v) => { setPlace(`${v.lat}, ${v.lng}`); setPlaceNote(""); }} />
+        </div>
+        <label className="field">Or coordinates / a map link
+          <input value={place} onChange={(e) => { setPlace(e.target.value); setPlaceNote(""); }} placeholder="59.8586, 17.6389" />
+        </label>
+        {place.trim() && !location && <p className="small">Not readable as coordinates or a full map link.</p>}
+        {placeNote && <p className="small" role="status">{placeNote}</p>}
+        <div className="row">
+          <button type="button" className="sd-edit" onClick={locate}>Use my location</button>
+          {place && <button type="button" className="sd-edit" onClick={() => { setPlace(""); setPlaceNote(""); }}>Clear location</button>}
+        </div>
         <details className="sd-more">
           <summary>More options</summary>
           <div className="stack" style={{ marginTop: 8 }}>
@@ -83,24 +95,12 @@ export function InputRail({ busy, canRead, planReader, onRead, onManual, onSampl
                 {PROJECT_TYPES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
               </select>
             </label>
-            <div className="field"><span className="small dim">Location (optional)</span>
-              <LocationPicker value={location} onChange={(v) => { setPlace(`${v.lat}, ${v.lng}`); setPlaceNote(""); }} />
-            </div>
-            <label className="field">Location (coordinates or a map link)
-              <input value={place} onChange={(e) => { setPlace(e.target.value); setPlaceNote(""); }} placeholder="59.8586, 17.6389" />
-            </label>
-            {place.trim() && !location && <p className="small">Not readable as coordinates or a full map link.</p>}
-            {placeNote && <p className="small" role="status">{placeNote}</p>}
-            <div className="row">
-              <button type="button" className="sd-edit" onClick={locate}>Use my location</button>
-              {place && <button type="button" className="sd-edit" onClick={() => { setPlace(""); setPlaceNote(""); }}>Clear location</button>}
-            </div>
             <div className="field"><span className="small dim">Permanent installations allowed?</span>
               <Segmented label="Permanent installations allowed" value={permanent} onChange={setPermanent} options={[["yes", "Yes"], ["unknown", "Unknown"], ["no", "No"]]} />
             </div>
           </div>
         </details>
-        <button type="submit" className="primary" disabled={busy}>Analyse site</button>
+        <button type="submit" className="primary" disabled={busy}>{files.length || text.trim() || !location ? "Analyse site" : "Read the location"}</button>
         {hint && <p className="small hint" role="status">{hint}</p>}
       </form>
       <div className="start-links">
