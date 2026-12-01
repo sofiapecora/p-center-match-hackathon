@@ -8,7 +8,7 @@ export function Ledger({ result, focus, onFocus, onToggle }: { result: EngineRes
   const { data } = useData();
   const downgraded = (code: string) => result.judgements?.some((j) => j.recordId.startsWith(`${code}-`) && (j.status === "fail" || j.status === "unknown"));
   return (
-    <Cell n="03" title="Ledger" className="c-ledger" aside={<span>tick = on model</span>}>
+    <Cell title="Sports at a glance" className="c-ledger" aside={<span>Tick to show on the plan</span>}>
       <ul className="ledger" data-testid="ledger">
         {result.sportOrder.map((code) => {
           const s = result.perSport[code]!;
@@ -18,7 +18,7 @@ export function Ledger({ result, focus, onFocus, onToggle }: { result: EngineRes
               <input type="checkbox" checked={result.options.enabledSports.includes(code)} onChange={(e) => onToggle(code, e.target.checked)} aria-label={`Show ${data.sports[code]!.name} on the model`} />
               <button type="button" className="link" onClick={() => onFocus(code)}><Swatch code={code} />{data.sports[code]!.name}</button>
               <Stamp verdict={s.verdict} />
-              <span className="sub">{variantOf({ data, options: result.options }, code).name} · best in {zone.name}{downgraded(code) ? " · text requirement open, see reasons" : ""}</span>
+              <span className="sub">{variantOf({ data, options: result.options }, code).name} · fits best in {zone.name}{downgraded(code) ? " · a written requirement is still open" : ""}</span>
             </li>
           );
         })}
@@ -38,7 +38,7 @@ export function Suggestions({ result, explain, selected, onSelect, onShow, onRew
   const s = list[Math.min(selected, list.length - 1)];
   const candidate = s && result.candidates.find((c) => [...c.sports].sort().join() === [...s.sports].sort().join());
   return (
-    <Cell n="04" title="Suggestions" className="c-sugg" aside={done && <span className="sr-only" data-testid="source-tag">
+    <Cell title="Recommendations" className="c-sugg" aside={done && <span className="sr-only" data-testid="source-tag">
       {done.source === "llm" ? "AI text, checked against records" : done.source === "demo" ? `Demo data: ${done.demoKind}` : "Built from records, no AI text"}
     </span>}>
       <div className="cell-body suggestion">
@@ -50,13 +50,12 @@ export function Suggestions({ result, explain, selected, onSelect, onShow, onRew
           </div>
         )}
         {explain.stale && !explain.running && (
-          <div className="error-box"><p>Site values changed after this text was written. The stamps and the model are current; the sentences are not.</p><button type="button" onClick={onRewrite}>Rewrite suggestions</button></div>
+          <div className="error-box"><p>The site details changed. The ratings and the plan are up to date; the text below is not yet.</p><button type="button" onClick={onRewrite}>Update the text</button></div>
         )}
-        {done?.source === "fallback" && done.reason && <p className="small">{done.reason}</p>}
-        {done && !list.length && <p>No sport or combination passes at these values.</p>}
+        {done && !list.length && <p>None of the sports or combinations fits with the details given so far.</p>}
         {!!list.length && (
-          <div className="tabs" role="group" aria-label="Suggestion">
-            {list.map((x, i) => <button key={i} type="button" aria-pressed={x === s} onClick={() => onSelect(i)}>{i + 1}. {x.sports.join(" + ")}</button>)}
+          <div className="tabs" role="group" aria-label="Recommendation">
+            {list.map((x, i) => <button key={i} type="button" aria-pressed={x === s} onClick={() => onSelect(i)} aria-label={`Option ${i + 1}: ${x.sports.map((c) => data.sports[c]?.name ?? c).join(", ")}`}>Option {i + 1} {x.sports.map((c) => <Swatch key={c} code={c} />)}</button>)}
           </div>
         )}
         {s && (
@@ -64,10 +63,10 @@ export function Suggestions({ result, explain, selected, onSelect, onShow, onRew
             <h3>{s.sports.map((c) => data.sports[c]?.name ?? c).join(" + ")}</h3>
             {s.headline !== s.sports.map((c) => data.sports[c]?.name ?? c).join(" + ") && <p><Cited text={s.headline} /></p>}
             <div className="row">
-              {s.sports.map((c) => result.perSport[c] && <span key={c}><span className="mono small">{c} </span><Stamp verdict={result.perSport[c]!.verdict} /></span>)}
+              {s.sports.map((c) => result.perSport[c] && <span key={c} className="verdict-pair"><Swatch code={c} /><span className="small">{data.sports[c]?.name ?? c}</span> <Stamp verdict={result.perSport[c]!.verdict} /></span>)}
               <button type="button" onClick={() => onShow(s.sports)}>Show on model</button>
             </div>
-            <p className="small dim">Confidence: {s.confidence}. Requirement values are preliminary.{candidate?.conditionalPairs ? ` ${candidate.conditionalPairs} pairing(s) still to verify.` : ""}</p>
+            <p className="small dim">Based on preliminary federation figures; confirm with the federations before deciding.{candidate?.conditionalPairs ? ` ${candidate.conditionalPairs === 1 ? "One sharing arrangement" : `${candidate.conditionalPairs} sharing arrangements`} still to confirm.` : ""}</p>
             <SuggestionLists key={s.sports.join("+")} s={s} />
             {s.schedule_note && <p className="small"><strong>Schedule.</strong> <Cited text={s.schedule_note} /></p>}
           </article>
@@ -78,6 +77,7 @@ export function Suggestions({ result, explain, selected, onSelect, onShow, onRew
 }
 
 const SHORT = 3;
+const FULL = 5;
 type ListKey = "why" | "missing" | "verify";
 
 /** The three lists of a suggestion as tabs, each showing its first few points until "Show all". */
@@ -90,13 +90,15 @@ function SuggestionLists({ s }: { s: Suggestion }) {
     verify: { label: "What to verify, who to ask", items: s.verify.map((x, i) => <li key={i}><Cited text={x.text} ids={x.record_ids} /> <span className="small dim">Ask: {x.ask}</span></li>) },
   };
   const shown = lists[tab].items;
+  // Short lists show in full; only longer ones start with the first few points.
+  const long = shown.length > FULL;
   return (
     <div className="sugg-lists">
       <div className="tabs" role="group" aria-label="Details of this suggestion">
         {(Object.keys(lists) as ListKey[]).map((k) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => { setTab(k); setAll(false); }}>{lists[k].label} ({lists[k].items.length})</button>)}
       </div>
-      {shown.length ? <ul className="cited">{all ? shown : shown.slice(0, SHORT)}</ul> : <p className="small dim">Nothing here.</p>}
-      {shown.length > SHORT && <button type="button" className="sd-edit" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${shown.length}`}</button>}
+      {shown.length ? <ul className="cited">{all || !long ? shown : shown.slice(0, SHORT)}</ul> : <p className="small dim">Nothing here.</p>}
+      {long && <button type="button" className="sd-edit" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${shown.length}`}</button>}
     </div>
   );
 }
@@ -110,24 +112,24 @@ export function Questions({ explanation, site, chat, canAsk, askNote, onAsk, onP
   const [question, setQuestion] = useState("");
   const zoneName = (id: string | null) => site.zones.find((z) => z.id === id)?.name ?? "Project";
   return (
-    <Cell n="05" title="Find out next / ask" className="c-ask">
+    <Cell title="Next steps" className="c-ask">
       <div className="cell-body">
-        <h4>Questions that could change the answer</h4>
+        <h4>Questions that could change the result</h4>
         <ul>{(explanation?.site_questions ?? []).map((q) => <li key={q.question}><Cited text={q.question} /> <span className="small dim"><Cited text={q.why_it_matters} />{q.could_change.length ? ` Affects: ${q.could_change.join(", ")}.` : ""}</span></li>)}</ul>
-        {site.missing.length > 0 && <><h4>Not found in the site sources</h4><ul>{site.missing.map((m) => <li key={m}>{m}</li>)}</ul></>}
-        <h4>Ask a follow-up</h4>
+        {site.missing.length > 0 && <><h4>Not found in your documents</h4><ul>{site.missing.map((m) => <li key={m}>{m}</li>)}</ul></>}
+        <h4>Ask a question</h4>
         <div className="chat" aria-live="polite">
-          {chat.turns.map((t, i) => <div key={i} className={t.role}><span className="mono small">{t.role === "user" ? "You" : t.checked === false ? "Tool (check failed)" : "Tool"}: </span><Cited text={t.content} /></div>)}
+          {chat.turns.map((t, i) => <div key={i} className={t.role}><span className="mono small">{t.role === "user" ? "You" : "Answer"}: </span><Cited text={t.content} /></div>)}
           {chat.patches.map((p) => (
             <div key={`${p.zoneId}.${p.field}`} className="patch">
-              <p>Proposed change: <strong>{zoneName(p.zoneId)} · {p.field} = {p.value}</strong> <span className="small">({p.source})</span></p>
-              <div className="row"><button type="button" className="primary" onClick={() => onPatch(p)}>Confirm and re-run</button><button type="button" onClick={() => onDismiss(p)}>Discard</button></div>
+              <p>Suggested update: <strong>{zoneName(p.zoneId)}, {FIELD_LABEL[p.field] ?? p.field}: {p.value}</strong></p>
+              <div className="row"><button type="button" className="primary" onClick={() => onPatch(p)}>Apply</button><button type="button" onClick={() => onDismiss(p)}>Discard</button></div>
             </div>
           ))}
         </div>
         {chat.error && <p className="error-box" role="alert">{chat.error}</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (question.trim()) { onAsk(question.trim()); setQuestion(""); } }} className="stack">
-          <label className="field">Question or new fact
+          <label className="field">Ask about this site, or tell us something new about it
             <textarea value={question} maxLength={2000} onChange={(e) => setQuestion(e.target.value)} placeholder="What if the columns are 6 m apart?" disabled={!canAsk} />
           </label>
           <div><button type="submit" disabled={!canAsk || chat.busy || !question.trim()}>{chat.busy ? "Checking…" : "Ask"}</button></div>
@@ -137,6 +139,11 @@ export function Questions({ explanation, site, chat, canAsk, askNote, onAsk, onP
     </Cell>
   );
 }
+
+const FIELD_LABEL: Record<string, string> = {
+  L: "length (m)", W: "width (m)", ceiling: "clear ceiling height (m)", area_m2: "usable area (m²)", setting: "indoor or outdoor", surface: "floor",
+  water: "water access", stand_sides: "sides with stands", stands: "stands", obstacles: "columns and obstacles", permanent_installations_allowed: "permanent installations allowed",
+};
 
 const RELATION = { side_by_side: "Same room, same time", time_share: "Same floor, different times", separate_rooms: "Separate rooms, shared support" };
 
@@ -150,7 +157,7 @@ export function Reasons({ result, focus }: { result: EngineResult; focus: string
   const judged = (result.judgements ?? []).filter((j) => j.recordId.startsWith(`${code}-`) && j.status !== "not_applicable");
   const record = (id: string) => data.records.find((r) => r.id === id)!;
   return (
-    <Cell title={`Reasons: ${data.sports[code]!.name}`} className="c-reasons" id="reasons">
+    <Cell title={`Details: ${data.sports[code]!.name}`} className="c-reasons" id="reasons">
       <div className="cell-body">
         <p><Swatch code={code} /><strong>{variant.name}.</strong> {variant.how} {variant.basis.map((id) => <Rid key={id} id={id} />)}{variant.derived && <span className="tag">footprint is a team estimate</span>}</p>
         {result.zones.map((z) => {

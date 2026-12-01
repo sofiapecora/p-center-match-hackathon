@@ -38,7 +38,7 @@ for (const width of [1300, 400]) {
     await page.screenshot({ path: `tests/screens/${width}-1-empty.png`, fullPage: true });
 
     // No confirm step: the sample goes straight to the results, with every value editable in 01.
-    await page.getByRole("button", { name: "Load Fyrishov sample" }).click();
+    await page.getByRole("button", { name: "See an example" }).click();
     await expect(page.getByRole("button", { name: "Edit Hall B Length" })).toBeVisible();
 
     await expect(page.getByTestId("ledger")).toBeVisible();
@@ -56,8 +56,8 @@ for (const width of [1300, 400]) {
     await page.getByRole("button", { name: "Mon and Wed evenings" }).click();
 
     // Lower Hall A, where casting is fitted, to 6 m: the casting marker turns red.
-    await page.locator("details.try").evaluate((d) => { (d as HTMLDetailsElement).open = true; }); // what-if controls sit behind "Try changes"
-    await page.getByLabel("Change a site value (what-if)").selectOption("A.ceiling");
+    await page.locator("details.try").evaluate((d) => { (d as HTMLDetailsElement).open = true; }); // what-if controls sit behind "What if…"
+    await page.getByLabel("Try a different value").selectOption("A.ceiling");
     await page.waitForTimeout(500);
     const before = (await canvasStats(page)).alert;
     await page.getByTestId("slider").fill("6");
@@ -80,14 +80,16 @@ for (const width of [1300, 400]) {
     await expect(page.getByTestId("stage3d")).toBeVisible();
 
     // Permission switch changes the verdicts.
-    await page.locator("details.try").evaluate((d) => { (d as HTMLDetailsElement).open = true; }); // what-if controls sit behind "Try changes"
+    await page.locator("details.try").evaluate((d) => { (d as HTMLDetailsElement).open = true; }); // what-if controls sit behind "What if…"
     await page.getByRole("group", { name: "Permanent installations allowed (what-if)" }).getByRole("button", { name: "Yes" }).click();
     expect(await verdict(page, "PB")).toBe("WI");
 
-    // A cited record id opens its source.
-    await page.getByTestId("suggestion").getByRole("button", { name: /Show record/ }).first().click();
-    await expect(page.getByRole("dialog")).toContainText("evidence");
+    // A sport in the overview opens its details; a record there opens its source.
+    await page.getByTestId("ledger").getByRole("button", { name: /Archery/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /Show record/ }).first().click();
+    await expect(page.getByRole("dialog").last()).toContainText("evidence");
     await page.screenshot({ path: `tests/screens/${width}-6-record.png` });
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -97,23 +99,23 @@ for (const width of [1300, 400]) {
   });
 }
 
-test("demo data goes straight to results and flags low-confidence values", async ({ page }) => {
+test("the example goes straight to results with a report to download", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Use demo data" }).click();
-  await expect(page.getByTestId("demo-tag")).toContainText("DEMO DATA");
-  await expect(page.getByText("low confidence, check").first()).toBeVisible();
-  await page.screenshot({ path: "tests/screens/1300-demo-results.png", fullPage: true });
-  await expect(page.getByTestId("source-tag")).toContainText("Demo data");
+  await page.getByRole("button", { name: "See an example" }).click();
+  await expect(page.getByText("Preliminary screening")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download report (PDF)" })).toBeVisible();
   expect(await verdict(page, "AR")).toBe("WI");
-  await expect(page.getByText("Follow-up questions are off in demo mode.")).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".report")).toContainText("All seven sports");
+  await page.emulateMedia({ media: "screen" });
   expect(errors).toEqual([]);
 });
 
 test("typed dimensions work without a model, and an outdoor site has no floor fitting", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Type dimensions by hand" }).click();
+  await page.getByRole("button", { name: "Enter the size by hand" }).click();
   for (const [label, value] of [["Hall 1 Length", "30"], ["Hall 1 Width", "18"], ["Hall 1 Clear ceiling height", "6"]]) {
     await page.getByRole("button", { name: `Edit ${label}`, exact: true }).click();
     await page.getByLabel(label!, { exact: true }).fill(value!);
@@ -139,7 +141,7 @@ test("the guided tour changes evening slots and stops on request", async ({ brow
   const page = await context.newPage();
   const errors = watchErrors(page);
   await page.goto("http://127.0.0.1:8799/");
-  await page.getByRole("button", { name: "Load Fyrishov sample" }).click();
+  await page.getByRole("button", { name: "See an example" }).click();
   await page.getByRole("button", { name: "Play tour" }).click();
   await expect(page.getByRole("button", { name: "Tue and Thu evenings" })).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
   await page.screenshot({ path: "tests/screens/1300-tour.png" });
