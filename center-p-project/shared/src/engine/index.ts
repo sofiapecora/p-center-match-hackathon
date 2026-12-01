@@ -1,4 +1,4 @@
-import type { EngineData, EngineOptions, EngineResult, JudgementCheck, SiteCard, SportResult, Zone } from "../types.ts";
+import { RANK, type EngineData, type EngineOptions, type EngineResult, type JudgementCheck, type SiteCard, type SportResult, type Zone } from "../types.ts";
 import { assess, bestZone } from "./assess.ts";
 import { packable, pack } from "./pack.ts";
 import { suggest } from "./suggest.ts";
@@ -46,6 +46,31 @@ export function analyze(site: SiteCard, data: EngineData, options: EngineOptions
     fitting: packable(zones).length > 0,
     judgements,
   };
+}
+
+/**
+ * The largest set of sports that can all be placed on the floor plan at once, across the halls and time slots.
+ * Sports that are not suitable anywhere are left out. Among sets of the same size, the one with the better verdicts wins,
+ * then the one earlier in the sport order. Falls back to every sport that is not ruled out when nothing can be fitted.
+ */
+export function maxFit(site: SiteCard, data: EngineData, options: EngineOptions, judgements?: JudgementCheck[]): string[] {
+  const result = analyze(site, data, { ...options, enabledSports: [] }, judgements);
+  const zones = result.zones;
+  const ctx = makeContext(data, zones, options);
+  const pool = result.sportOrder.filter((c) => result.perSport[c]!.verdict !== "NS");
+  if (!packable(zones).length || !pool.length) return pool.length ? pool : result.sportOrder;
+  const verdictIn = (c: string, zoneId: string) => result.perSport[c]!.perZone[zoneId]!.verdict;
+  const score = (set: string[]) => set.reduce((n, c) => n + RANK[result.perSport[c]!.verdict], 0);
+  // Every subset of the pool, as bit masks; tried from the largest size down, stopping at the first size where one fits.
+  const masks = Array.from({ length: 2 ** pool.length - 1 }, (_, i) => i + 1);
+  const size = (m: number) => pool.filter((_, i) => m & (1 << i)).length;
+  for (let k = pool.length; k > 0; k--) {
+    const fitting = masks.filter((m) => size(m) === k)
+      .map((m) => pool.filter((_, i) => m & (1 << i)))
+      .filter((set) => pack(ctx, set, verdictIn).unplaced.length === 0);
+    if (fitting.length) return fitting.sort((a, b) => score(a) - score(b))[0]!;
+  }
+  return [];
 }
 
 export { assess, bestZone } from "./assess.ts";
