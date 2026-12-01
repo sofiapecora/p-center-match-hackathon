@@ -6,10 +6,11 @@ import { MAX_UNITS, addUnits, capacity, fillHall, type UnitCount } from "./fill.
 
 /** Units to place for a sport: the number asked for, Infinity for "as many as fit" (0 or default),
  *  or 1 for a sport without a number once the user works with given numbers (`fillRest: "one"`). */
-export const wanted = (ctx: Pick<Ctx, "options">, c: string): number => {
+export const wanted = (ctx: Pick<Ctx, "options" | "zones">, c: string): number => {
   const n = ctx.options.counts?.[c];
   if (n === undefined) return ctx.options.fillRest === "one" ? 1 : Infinity;
-  return n > 0 ? Math.min(n, MAX_UNITS) : Infinity;
+  // at most 12 per building, so the total can be 12 for each hall or area on the site
+  return n > 0 ? Math.min(n, MAX_UNITS * Math.max(1, packable(ctx.zones).length)) : Infinity;
 };
 
 interface Hall {
@@ -200,7 +201,22 @@ export function pack(ctx: Ctx, codes: string[], verdictIn: VerdictIn): Plan {
   const want = (c: string) => wanted(ctx, c);
   // Fill: where the packer put one unit, put the numbers asked for, or by default a mix of the
   // sports there in similar numbers, up to about 70% of the floor (fill.ts).
-  const filled = best!.halls.map((h) => ({ z: h.z, ...fillHall(h.z, h.fixed, h.slots, rectOf, gap, want) }));
+  // Guests: sports placed elsewhere that are also allowed in this hall (verdict, pair rules), added by
+  // default to its spare floor so a building gets a mix. Never for sports with a number from the user.
+  const together = (a: string, b: string) => a === b || pairOf(ctx.data, a, b).relation === "side_by_side";
+  const sameRoom = (a: string, b: string) => a === b || ["time_share", "side_by_side"].includes(pairOf(ctx.data, a, b).relation);
+  const placed = new Set(best!.halls.flatMap((h) => [...h.fixed, ...h.slots.flat()].map((p) => p.c)));
+  const guestsOf = (h: Hall) => {
+    const here = [...h.fixed, ...h.slots.flat()];
+    const may = (c: string) => placed.has(c) && !here.some((p) => p.c === c) && !Number.isFinite(want(c)) && verdictIn(c, h.z.id) !== "NS";
+    const fixed = codes.filter((c) => may(c) && variantOf(ctx, c).permanent && ctx.options.permanentAllowed !== "no" && here.every((p) => together(p.c, c)));
+    const slots = h.slots.map((slot) => (slot.length
+      ? codes.filter((c) => may(c) && !variantOf(ctx, c).permanent && h.fixed.every((p) => together(p.c, c))
+          && slot.every((p) => together(p.c, c)) && h.slots.flat().every((p) => sameRoom(p.c, c)))
+      : []));
+    return { fixed: h.fixed.length ? fixed : [], slots };
+  };
+  const filled = best!.halls.map((h) => ({ z: h.z, ...fillHall(h.z, h.fixed, h.slots, rectOf, gap, want, guestsOf(h)) }));
   overflow(ctx, filled, codes, verdictIn, rectOf, gap, want);
   const halls: HallPlan[] = filled.map((h) => ({ zoneId: h.z.id, fixed: h.fixed, slots: h.slots }));
   const units: Record<string, UnitCount> = {};

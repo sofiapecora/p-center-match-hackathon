@@ -75,8 +75,9 @@ describe("units per sport in the engine", () => {
 
   it("reports a shortfall when no hall has room, and never goes over the maximum", () => {
     const r = assertValid(sample(), opts({ permanentAllowed: "yes", enabledSports: ["PB"], counts: { PB: 40 } }));
-    expect(r.plan.units!.PB!.requested).toBe(MAX_UNITS);                          // 40 is capped at 12
-    expect(r.plan.units!.PB!.placed).toBeLessThan(MAX_UNITS);                     // two halls hold fewer
+    expect(r.plan.units!.PB!.requested).toBe(MAX_UNITS * 2);                      // 40 is capped at 12 per building
+    expect(r.plan.units!.PB!.placed).toBeLessThan(MAX_UNITS * 2);                 // the two halls hold fewer
+    for (const n of Object.values(r.plan.units!.PB!.byZone!)) expect(n).toBeLessThanOrEqual(MAX_UNITS);
   });
 
   it("puts several archery ranges into the hall where they fit", () => {
@@ -139,7 +140,7 @@ describe("a mix of sports in one hall", () => {
   it("grows the sports in similar numbers, as clusters with space between them", () => {
     const { fixed } = fillHall(hall, start, [[], [], []], rectOf, GAP, () => Infinity);
     const a = fixed.filter((p) => p.c === "A"), b = fixed.filter((p) => p.c === "B");
-    expect(Math.abs(a.length - b.length)).toBeLessThanOrEqual(1);
+    expect(Math.abs(a.length - b.length)).toBeLessThanOrEqual(3);                  // roughly similar numbers
     expect(a.length).toBeGreaterThan(3);
     for (const p of a) for (const q of b) expect(gapTo(p, q)).toBeGreaterThanOrEqual(GAP + CLUSTER_GAP - 1e-9);
     expect(fixed.reduce((s, p) => s + p.l * p.w, 0)).toBeLessThanOrEqual(TARGET_SHARE * 60 * 40);
@@ -155,5 +156,23 @@ describe("a mix of sports in one hall", () => {
     const evening = [{ c: "E", x: 20, y: 20, l: 15, w: 15 }];
     const { fixed } = fillHall(hall, start, [evening, [], []], (c): readonly [number, number] => (c === "E" ? [15, 15] : rectOf(c)), GAP, () => 6);
     for (const p of fixed) expect(gapTo(p, evening[0]!)).toBeGreaterThanOrEqual(GAP - 1e-9);
+  });
+});
+
+describe("at most 12 per building, and a mix where the rules allow", () => {
+  it("never puts more than 12 units of a sport in one building, even by default on a huge floor", () => {
+    const site = sample();
+    site.zones = [{ ...site.zones[0]!, L: 200, W: 100 }];
+    const r = assertValid(site, opts({ permanentAllowed: "yes", enabledSports: ["PB"] }));
+    expect(r.plan.units!.PB!.placed).toBe(MAX_UNITS);
+  });
+
+  it("gives a big hall a mix of the sports allowed there, each at most 12", () => {
+    const site = sample();
+    site.zones[1] = { ...site.zones[1]!, L: 90, W: 40 };
+    const r = assertValid(site, opts({ permanentAllowed: "yes", enabledSports: ["PB", "MG"] }));
+    const mixed = r.plan.halls.some((h) => new Set(h.fixed.map((p) => p.c)).size > 1);
+    expect(mixed).toBe(true);
+    for (const h of r.plan.halls) for (const c of ["PB", "MG"]) expect(h.fixed.filter((p) => p.c === c).length).toBeLessThanOrEqual(MAX_UNITS);
   });
 });

@@ -105,7 +105,8 @@ function besides(q: Box, l: number, w: number, gap: number, cell: number): Box[]
 export const CLUSTER_GAP = 2;
 /** A little extra space between units of the same sport, so a cluster does not look like a car park. */
 export const UNIT_SPACE = 0.5;
-/** Most units of one sport in one screening. More than 12 (72 pool tables, 12 archery ranges) is not a realistic plan. */
+/** Most units of one sport in one building (one hall layer). More than 12 (72 pool tables, 12 archery
+ *  ranges) in one building is not a realistic plan; more go to other halls when the user asks. */
 export const MAX_UNITS = 12;
 /** By default units are added until about this share of the floor is used: room to walk and breathe.
  *  Numbers the user gives are placed in full. */
@@ -122,7 +123,14 @@ function placeOne(f: ReturnType<typeof floorOf>, a: number, b: number, gap: numb
   // so clusters form neat rows. Given numbers pack tighter instead (left to right), so they fit when they can.
   const first = tidy ? own[0] : undefined;
   const turned = (p: Box) => (first && p.l !== first.l ? 1 : 0);
-  const reach = (p: Box) => (first ? Math.abs(p.x - first.x) + Math.abs(p.y - first.y) : 0);
+  // the cluster's outline after adding p: keep it as compact and square as possible (a neat grid,
+  // filled row by row), not a long line or a staircase
+  const reach = (p: Box) => {
+    if (!first) return 0;
+    const xs = [...own, p].flatMap((q) => [q.x, q.x + q.l]), ys = [...own, p].flatMap((q) => [q.y, q.y + q.w]);
+    const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+    return Math.max(w, h) * 1000 + w * h;
+  };
   let best: Box | undefined = own
     .flatMap((q) => turns.flatMap(([l, w]) => besides(q, l, w, gap + UNIT_SPACE, f.mask.cell)))
     .filter((p) => freeAt(f, p.x, p.y, p.l, p.w) && apart(p))
@@ -157,25 +165,33 @@ export function capacity(z: Zone, a: number, b: number, gap: number, limit: numb
  * numbers are placed in full when they fit. `blockers` are pieces of other layers to keep clear of.
  */
 function growLayer(z: Zone, layer: Piece[], blockers: Piece[], rectOf: (c: string) => readonly [number, number],
-  gap: number, want: (c: string) => number): Piece[] {
+  gap: number, want: (c: string) => number, guests: string[] = []): Piece[] {
   const f = floorOf(z, [...layer, ...blockers], gap);
   const out = [...layer];
-  const codes = [...new Set(layer.map((p) => p.c))];
+  // the layer's own sports, then other sports allowed here ("guests") so a building gets a mix
+  const codes = [...new Set([...layer.map((p) => p.c), ...guests])];
   const budget = TARGET_SHARE * areaOf(z);
   let used = [...layer, ...blockers].reduce((sum, p) => sum + p.l * p.w, 0);
   const count = (c: string) => out.filter((p) => p.c === c).length;
-  // Sports without a number stop together once one of them reaches the floor budget (or has no
-  // room left), so the mix stays in similar numbers; given numbers keep going until reached.
+  // Sports without a number stop together once one of them reaches the floor budget, so the mix
+  // stays in similar numbers; a sport with no room left stops alone. Given numbers keep going.
   let defaultsDone = false;
+  const stuck = new Set<string>();
   for (let added = true; added;) {
     added = false;
     let budgetHit = false;
     for (const c of codes) {
       const [a, b] = rectOf(c), byDefault = !Number.isFinite(want(c));
-      if (count(c) >= want(c) || (byDefault && defaultsDone)) continue;
-      if (byDefault && used + a * b > budget) { budgetHit = true; continue; }    // default: leave room
+      if (count(c) >= Math.min(want(c), MAX_UNITS) || stuck.has(c) || (byDefault && defaultsDone)) continue;
+      if (byDefault && used + a * b > budget) {                                   // default: leave room
+        // a sport that is level with the others ends the round for all (similar numbers); one that
+        // is behind (e.g. a large guest that does not fit the budget) just stops by itself
+        const behind = codes.some((o) => o !== c && !stuck.has(o) && count(o) > count(c));
+        if (behind) stuck.add(c); else budgetHit = true;
+        continue;
+      }
       const p = placeOne(f, a, b, gap, out.filter((q) => q.c === c), [...out.filter((q) => q.c !== c), ...blockers], byDefault);
-      if (p) { out.push({ c, ...p }); used += a * b; added = true; } else if (byDefault) budgetHit = true;
+      if (p) { out.push({ c, ...p }); used += a * b; added = true; } else stuck.add(c);
     }
     if (budgetHit) defaultsDone = true;
   }
@@ -189,19 +205,20 @@ function growLayer(z: Zone, layer: Piece[], blockers: Piece[], rectOf: (c: strin
  * a unit never moves the others.
  */
 export function fillHall(z: Zone, fixed: Piece[], slots: Piece[][], rectOf: (c: string) => readonly [number, number],
-  gap: number, want: (c: string) => number): { fixed: Piece[]; slots: Piece[][] } {
+  gap: number, want: (c: string) => number, guests: { fixed: string[]; slots: string[][] } = { fixed: [], slots: [] }): { fixed: Piece[]; slots: Piece[][] } {
   const allSlots = slots.flat();
-  const newFixed = fixed.length ? growLayer(z, fixed, allSlots, rectOf, gap, want) : fixed;
-  const newSlots = slots.map((slot) => {
+  const newFixed = fixed.length ? growLayer(z, fixed, allSlots, rectOf, gap, want, guests.fixed) : fixed;
+  const newSlots = slots.map((slot, s) => {
     if (!slot.length) return slot;
     const codes = new Set(slot.map((p) => p.c));
-    if (codes.size === 1 && !newFixed.length && !outlineOf(z)) {
+    const slotGuests = guests.slots[s] ?? [];
+    if (codes.size === 1 && !slotGuests.length && !newFixed.length && !outlineOf(z)) {
       const c = slot[0]!.c, [a, b] = rectOf(c);
       const units = tile(z.L!, z.W!, a, b, gap + UNIT_SPACE);
       const room = Number.isFinite(want(c)) ? want(c) : Math.max(1, Math.floor((TARGET_SHARE * areaOf(z)) / (a * b)));
-      return firstUnits(units, Math.min(room, units.length), z.L!, z.W!).map((p) => ({ c, ...p }));
+      return firstUnits(units, Math.min(room, MAX_UNITS, units.length), z.L!, z.W!).map((p) => ({ c, ...p }));
     }
-    return growLayer(z, slot, newFixed, rectOf, gap, want);
+    return growLayer(z, slot, newFixed, rectOf, gap, want, slotGuests);
   });
   return { fixed: newFixed, slots: newSlots };
 }
@@ -218,7 +235,8 @@ export function addUnits(z: Zone, layer: Piece[], blockers: Piece[], c: string, 
   const own: Piece[] = layer.filter((p) => p.c === c);
   const others = [...layer.filter((p) => p.c !== c), ...blockers];
   const added: Piece[] = [];
+  const room = Math.min(n, MAX_UNITS - own.length);                          // at most 12 per building
   let p: Box | null;
-  while (added.length < n && (p = placeOne(f, rect[0], rect[1], gap, [...own, ...added], others))) added.push({ c, ...p });
+  while (added.length < room && (p = placeOne(f, rect[0], rect[1], gap, [...own, ...added], others))) added.push({ c, ...p });
   return added;
 }
