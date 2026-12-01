@@ -15,7 +15,7 @@ import { block, outlineOf, polygonArea, rasterize, spots, type Pt } from "../sha
 
 export interface Box { x: number; y: number; l: number; w: number }
 /** Units placed per sport, and how many were asked for (null = auto, as many as fit). */
-export interface UnitCount { placed: number; requested: number | null }
+export interface UnitCount { placed: number; requested: number | null; byZone?: Record<string, number> }
 
 const fitCount = (len: number, size: number, gap: number) => (size > len + 1e-9 ? 0 : Math.floor((len + gap + 1e-9) / (size + gap)));
 
@@ -103,6 +103,10 @@ function besides(q: Box, l: number, w: number, gap: number, cell: number): Box[]
 
 /** Extra space kept between the clusters of different sports, on top of the normal gap. */
 export const CLUSTER_GAP = 2;
+/** A little extra space between units of the same sport, so a cluster does not look like a car park. */
+export const UNIT_SPACE = 0.5;
+/** Most units of one sport in one screening. More than 12 (72 pool tables, 12 archery ranges) is not a realistic plan. */
+export const MAX_UNITS = 12;
 /** By default units are added until about this share of the floor is used: room to walk and breathe.
  *  Numbers the user gives are placed in full. */
 export const TARGET_SHARE = 0.7;
@@ -120,7 +124,7 @@ function placeOne(f: ReturnType<typeof floorOf>, a: number, b: number, gap: numb
   const turned = (p: Box) => (first && p.l !== first.l ? 1 : 0);
   const reach = (p: Box) => (first ? Math.abs(p.x - first.x) + Math.abs(p.y - first.y) : 0);
   let best: Box | undefined = own
-    .flatMap((q) => turns.flatMap(([l, w]) => besides(q, l, w, gap, f.mask.cell)))
+    .flatMap((q) => turns.flatMap(([l, w]) => besides(q, l, w, gap + UNIT_SPACE, f.mask.cell)))
     .filter((p) => freeAt(f, p.x, p.y, p.l, p.w) && apart(p))
     .sort((p, q) => turned(p) - turned(q) || reach(p) - reach(q) || p.x - q.x || p.y - q.y)[0];
   if (!best) {
@@ -138,7 +142,7 @@ const areaOf = (z: Zone) => (outlineOf(z) ? polygonArea(outlineOf(z)!) : z.L! * 
 
 /** How many a × b units fit in the empty zone (used to prefer a hall when several are asked for). */
 export function capacity(z: Zone, a: number, b: number, gap: number, limit: number): number {
-  if (!outlineOf(z)) return tile(z.L!, z.W!, a, b, gap).length;
+  if (!outlineOf(z)) return tile(z.L!, z.W!, a, b, gap + UNIT_SPACE).length;
   const f = floorOf(z, [], gap);
   const out: Box[] = [];
   let p: Box | null;
@@ -193,11 +197,28 @@ export function fillHall(z: Zone, fixed: Piece[], slots: Piece[][], rectOf: (c: 
     const codes = new Set(slot.map((p) => p.c));
     if (codes.size === 1 && !newFixed.length && !outlineOf(z)) {
       const c = slot[0]!.c, [a, b] = rectOf(c);
-      const units = tile(z.L!, z.W!, a, b, gap);
+      const units = tile(z.L!, z.W!, a, b, gap + UNIT_SPACE);
       const room = Number.isFinite(want(c)) ? want(c) : Math.max(1, Math.floor((TARGET_SHARE * areaOf(z)) / (a * b)));
       return firstUnits(units, Math.min(room, units.length), z.L!, z.W!).map((p) => ({ c, ...p }));
     }
     return growLayer(z, slot, newFixed, rectOf, gap, want);
   });
   return { fixed: newFixed, slots: newSlots };
+}
+
+
+/**
+ * Up to n more units of one sport in a hall layer (packed tight, as one cluster, clear of the
+ * layer's other sports and of `blockers`). Used when the units asked for do not fit where the sport
+ * already is: the rest goes to another hall. Returns only the new pieces.
+ */
+export function addUnits(z: Zone, layer: Piece[], blockers: Piece[], c: string, rect: readonly [number, number],
+  gap: number, n: number): Piece[] {
+  const f = floorOf(z, [...layer, ...blockers], gap);
+  const own: Piece[] = layer.filter((p) => p.c === c);
+  const others = [...layer.filter((p) => p.c !== c), ...blockers];
+  const added: Piece[] = [];
+  let p: Box | null;
+  while (added.length < n && (p = placeOne(f, rect[0], rect[1], gap, [...own, ...added], others))) added.push({ c, ...p });
+  return added;
 }

@@ -25,6 +25,6 @@ describe("units asked for in the user's text", () => {
     site.zones[0]!.L = 62; site.zones[0]!.W = 31;                                 // room for up to 4 ranges
     const counts = wishedCounts("I want two archery fields", data);
     const r = analyze(site, data, { ...defaultOptions(data), enabledSports: ["AR"], counts });
-    expect(r.plan.units!.AR).toEqual({ placed: 2, requested: 2 });
+    expect(r.plan.units!.AR).toMatchObject({ placed: 2, requested: 2 });
   });
 });

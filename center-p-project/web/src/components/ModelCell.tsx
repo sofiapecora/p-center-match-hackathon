@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { variantOf, zoneArea, type EngineOptions, type EngineResult, type SiteCard, type Zone } from "@cpm/shared";
+import { MAX_UNITS, variantOf, zoneArea, type EngineOptions, type EngineResult, type SiteCard, type Zone } from "@cpm/shared";
 import { Hall3D, type Hall3DHandle } from "../three/Hall3D.tsx";
 import { buildScene } from "../three/scene.ts";
 import { FootprintPlan, describePlan } from "./FootprintPlan.tsx";
@@ -85,13 +85,26 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
   // from then on only the numbers given here count ("Auto" = as many as fit, for that sport only).
   const setCount = (c: string, n: number) => {
     const frozen = options.fillRest === "one" ? {} : Object.fromEntries(unitSports.flatMap((x) => (placedUnits[x] ? [[x, placedUnits[x]!.placed]] : [])));
-    onOptions({ fillRest: "one", counts: { ...frozen, ...options.counts, [c]: Math.max(0, Math.min(50, n)) } });
+    setAtMost(({ [c]: _, ...rest }) => rest);
+    onOptions({ fillRest: "one", counts: { ...frozen, ...options.counts, [c]: Math.max(0, Math.min(MAX_UNITS, n)) } });
   };
+  // Asked for more than any hall can take: set the number back to what fits and say so, so the
+  // number shown is always what is on the plan.
+  const [atMost, setAtMost] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const over = unitSports.filter((c) => (options.counts?.[c] ?? 0) > (placedUnits[c]?.placed ?? Infinity));
+    if (!over.length) return;
+    setAtMost((m) => ({ ...m, ...Object.fromEntries(over.map((c) => [c, placedUnits[c]!.placed])) }));
+    onOptions({ counts: { ...options.counts, ...Object.fromEntries(over.map((c) => [c, placedUnits[c]!.placed])) } });
+  }, [result]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zoneName = (id: string) => result.zones.find((z) => z.id === id)?.name ?? id;
   const unitStatus = (c: string) => {
     const u = placedUnits[c], want = options.counts?.[c] ?? (options.fillRest === "one" ? 1 : 0);
     if (!u) return want ? `none of ${want} fit` : "not on the plan";
-    if (want && u.placed < want) return `${u.placed} of ${want} asked for fit`;
-    return want ? `${u.placed} placed` : `${u.placed} fit`;
+    const halls = Object.entries(u.byZone ?? {});
+    const where = halls.length > 1 ? `: ${halls.map(([id, n]) => `${n} in ${zoneName(id)}`).join(", ")}` : "";
+    if (want && u.placed < want) return `${u.placed} of ${want} asked for fit${where}`;
+    return `${u.placed} ${want ? "placed" : "fit"}${where}`;
   };
   const label = result.fitting ? describePlan(result, slot, name, slotNames[slot] ?? "") : "";
 
@@ -198,14 +211,18 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
                 </div>
                 <div className="tabs" role="group" aria-label={`How many ${name(c)}`}>
                   <button type="button" aria-label={`Fewer ${name(c)}`} disabled={shown <= 1} onClick={() => setCount(c, shown - 1)}>−</button>
-                  <input className="units-count" type="number" inputMode="numeric" min={1} max={50} value={shown}
+                  <input className="units-count" type="number" inputMode="numeric" min={1} max={MAX_UNITS} value={shown}
                     aria-label={`Number of ${name(c)} (${v.name})`}
                     onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1) setCount(c, n); }}
                     onFocus={(e) => e.target.select()} />
-                  <button type="button" aria-label={`More ${name(c)}`} onClick={() => setCount(c, shown + 1)}>+</button>
+                  <button type="button" aria-label={`More ${name(c)}`} disabled={shown >= MAX_UNITS || atMost[c] === shown}
+                    title={shown >= MAX_UNITS ? `At most ${MAX_UNITS} per sport` : atMost[c] === shown ? "No more fit with the current halls" : undefined}
+                    onClick={() => setCount(c, shown + 1)}>+</button>
                   <button type="button" aria-pressed={!want} onClick={() => setCount(c, 0)}>Auto</button>
                 </div>
                 <span className={`small units-status${short ? " short" : ""}`}>{want ? "" : "Auto: "}{unitStatus(c)}</span>
+                {atMost[c] === shown && <span className="small units-status short" role="status">That is the most that fits with the current halls and settings ({shown}). Free floor elsewhere, a larger hall or fewer of another sport would make room.</span>}
+                {shown >= MAX_UNITS && atMost[c] !== shown && <span className="small units-status" role="status">{MAX_UNITS} is the most per sport.</span>}
               </div>
             );
           })}
