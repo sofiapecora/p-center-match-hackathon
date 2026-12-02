@@ -14,9 +14,15 @@ export function describe(ctx: Ctx, sports: string[], plan: Plan): string {
   for (const h of plan.halls) {
     const zone = ctx.zones.find((z) => z.id === h.zoneId)!;
     const fixed = grouped(h.fixed);
-    const moving = h.slots.flatMap((s) => grouped(s));
-    if (fixed.length) parts.push(`${zone.name}: ${fixed.join(" + ")}${fixed.length > 1 ? " side by side" : ""}, fixed installation`);
-    if (moving.length) parts.push(`${zone.name}: ${moving.join(", ")}${moving.length > 1 ? " on different evenings" : ""}`);
+    // Evenings with the same layout (a divided outdoor area holds everything every evening) are told once.
+    const moving = h.slots.filter((s, i) => h.slots.findIndex((t) => t === s) === i).flatMap((s) => grouped(s));
+    const outdoor = zone.kind === "outdoor_area" || zone.setting === "outdoor";
+    const divided = !!h.sections?.some((s) => s.length);
+    const built = h.buildings?.length ?? 0;
+    if (built) parts.push(`${zone.name}: ${built === 1 ? "the planned building is" : `${built} planned buildings are`} kept clear of the sports`);
+    if (divided) parts.push(`${zone.name} is divided into sections (${outdoor ? "buffer strips" : "partition walls"}) for sports that may not share a floor`);
+    if (fixed.length) parts.push(`${zone.name}: ${fixed.join(" + ")}${fixed.length > 1 ? (divided ? " in their own sections" : " side by side") : ""}, fixed installation`);
+    if (moving.length) parts.push(`${zone.name}: ${moving.join(", ")}${moving.length > 1 ? (divided ? " on different evenings or in their own sections" : " on different evenings") : ""}`);
   }
   return `${parts.join(". ")}. Shared entrance, toilets and café.`;
 }

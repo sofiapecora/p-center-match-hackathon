@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyze, defaultOptions, fromSample, type EngineOptions, type Piece, type SiteCard } from "../src/index.ts";
-import { CLUSTER_GAP, MAX_UNITS, TARGET_SHARE, UNIT_SPACE, fillHall, tile } from "../src/engine/fill.ts";
+import { CLUSTER_GAP, MAX_UNITS, TARGET_SHARE, UNIT_SPACE, fillHall, tile, type FillRules } from "../src/engine/fill.ts";
 import { loadData, readJson } from "../../server/src/data.ts";
 
 const data = loadData();
@@ -75,7 +75,7 @@ describe("units per sport in the engine", () => {
 
   it("reports a shortfall when no hall has room, and never goes over the maximum", () => {
     const r = assertValid(sample(), opts({ permanentAllowed: "yes", enabledSports: ["PB"], counts: { PB: 40 } }));
-    expect(r.plan.units!.PB!.requested).toBe(MAX_UNITS);                          // 40 is capped at 12
+    expect(r.plan.units!.PB!.requested).toBe(MAX_UNITS);                          // 40 is capped at 10
     expect(r.plan.units!.PB!.placed).toBeLessThan(MAX_UNITS);                     // two halls hold fewer
   });
 
@@ -135,9 +135,10 @@ describe("a mix of sports in one hall", () => {
   const rectOf = (c: string): readonly [number, number] => (c === "A" ? [10, 8] : [12, 6]);
   const start = [{ c: "A", x: 0, y: 0, l: 10, w: 8 }, { c: "B", x: 40, y: 0, l: 12, w: 6 }];
   const gapTo = (p: Piece, q: Piece) => Math.hypot(Math.max(0, q.x - (p.x + p.l), p.x - (q.x + q.l)), Math.max(0, q.y - (p.y + p.w), p.y - (q.y + q.w)));
+  const rules = (rect: FillRules["rectOf"], want: FillRules["want"]): FillRules => ({ rectOf: rect, gap: GAP, want, cap: () => 99, apart: () => GAP + CLUSTER_GAP });
 
   it("grows the sports in similar numbers, as clusters with space between them", () => {
-    const { fixed } = fillHall(hall, start, [[], [], []], rectOf, GAP, () => Infinity);
+    const { fixed } = fillHall(hall, start, [[], [], []], rules(rectOf, () => Infinity));
     const a = fixed.filter((p) => p.c === "A"), b = fixed.filter((p) => p.c === "B");
     expect(Math.abs(a.length - b.length)).toBeLessThanOrEqual(1);
     expect(a.length).toBeGreaterThan(3);
@@ -146,14 +147,14 @@ describe("a mix of sports in one hall", () => {
   });
 
   it("places given numbers exactly", () => {
-    const { fixed } = fillHall(hall, start, [[], [], []], rectOf, GAP, (c) => (c === "A" ? 3 : 5));
+    const { fixed } = fillHall(hall, start, [[], [], []], rules(rectOf, (c) => (c === "A" ? 3 : 5)));
     expect(fixed.filter((p) => p.c === "A")).toHaveLength(3);
     expect(fixed.filter((p) => p.c === "B")).toHaveLength(5);
   });
 
   it("keeps fixed installations clear of the evening sports", () => {
     const evening = [{ c: "E", x: 20, y: 20, l: 15, w: 15 }];
-    const { fixed } = fillHall(hall, start, [evening, [], []], (c): readonly [number, number] => (c === "E" ? [15, 15] : rectOf(c)), GAP, () => 6);
+    const { fixed } = fillHall(hall, start, [evening, [], []], rules((c) => (c === "E" ? [15, 15] : rectOf(c)), () => 6));
     for (const p of fixed) expect(gapTo(p, evening[0]!)).toBeGreaterThanOrEqual(GAP - 1e-9);
   });
 });

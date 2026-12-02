@@ -67,7 +67,7 @@ export function maxFit(site: SiteCard, data: EngineData, options: EngineOptions,
   for (let k = pool.length; k > 0; k--) {
     const fitting = masks.filter((m) => size(m) === k)
       .map((m) => pool.filter((_, i) => m & (1 << i)))
-      .filter((set) => pack(ctx, set, verdictIn).unplaced.length === 0);
+      .filter((set) => pack(ctx, set, verdictIn, { fill: false }).unplaced.length === 0);
     if (fitting.length) return fitting.sort((a, b) => score(a) - score(b))[0]!;
   }
   return [];
@@ -75,8 +75,8 @@ export function maxFit(site: SiteCard, data: EngineData, options: EngineOptions,
 
 export { assess, bestZone } from "./assess.ts";
 export { testGate, fits, zoneArea } from "./gates.ts";
-export { packable, pack } from "./pack.ts";
-export { MAX_UNITS } from "./fill.ts";
+export { packable, pack, capOf, divisible, DIVIDE_MIN_M2, PARTITION_M, BUFFER_M } from "./pack.ts";
+export { MAX_UNITS, unitCap } from "./fill.ts";
 export { describe, suggest } from "./suggest.ts";
 export { textRecordsToJudge, applyJudgements } from "./judge.ts";
 export { sportOrder, variantOf, pairOf, sportName } from "./context.ts";

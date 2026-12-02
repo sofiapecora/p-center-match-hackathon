@@ -4,7 +4,7 @@
  * the reader was unsure about is flagged beside the value so the user can fix it in place.
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { describeOutline, emptyZone, normalizeOutline, outlineOf, parseLocation, zoneArea, type Provenance, type Pt, type SiteCard, type Zone } from "@cpm/shared";
+import { describeOutline, emptyZone, normalizeOutline, outlineOf, parseLocation, parseSizes, zoneArea, type Provenance, type Pt, type SiteCard, type Zone } from "@cpm/shared";
 import { PROJECT_TYPES } from "./InputRail.tsx";
 import { ShapeEditor } from "./ShapeEditor.tsx";
 
@@ -197,6 +197,12 @@ export function SiteData({ card, onChange }: { card: SiteCard; onChange(card: Si
                 onEdit={() => setShapeFor(z.id)} onSave={() => undefined} />
               {FIELDS.filter((f) => MAIN.includes(f.key)).map((f) => fieldRow(z, f))}
               {promoted.map((f) => fieldRow(z, f))}
+              {(z.kind === "outdoor_area" || z.setting === "outdoor") && (
+                <Row label="Planned buildings" value={z.buildings?.length ? z.buildings.map(([a, b]) => `${m(a)} × ${m(b)} m`).join(", ") : "none"}
+                  raw={(z.buildings ?? []).map(([a, b]) => `${a} x ${b}`).join(", ")} kind="text" aria={`${z.name} planned buildings`}
+                  title="Buildings to put on this area, length × width in metres, separated by commas. They are drawn on the plan and kept clear of the sports."
+                  onSave={(v) => zone(z.id, { buildings: parseSizes(v) }, "buildings")} />
+              )}
             </ul>
             <details className="sd-more">
               <summary>More details ({hidden.length + 2})</summary>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { analyze, buildFallback, defaultOptions, maxFit, wishedCounts, emptyZone, type EngineData, type EngineOptions, type EngineResult, type JudgementCheck, type Project, type SiteCard, type SitePatch, type StageTiming, type Zone } from "@cpm/shared";
+import { analyze, buildFallback, defaultOptions, maxFit, withWishedBuildings, wishedCounts, emptyZone, type EngineData, type EngineOptions, type EngineResult, type JudgementCheck, type Project, type SiteCard, type SitePatch, type StageTiming, type Zone } from "@cpm/shared";
 import { api, type Health } from "./api.ts";
 import { InputRail, type UploadRequest } from "./components/InputRail.tsx";
 import { SiteData, acceptAll, setZoneField, parseField } from "./components/SiteCardEditor.tsx";
@@ -109,9 +109,12 @@ export function App() {
     }
   }, [data, health]);
 
-  const analyse = async (card: SiteCard, keep?: Partial<EngineOptions>, useDemo = demo) => {
+  const analyse = async (cardIn: SiteCard, keep?: Partial<EngineOptions>, useDemo = demo) => {
     if (!data) return;
     const id = ++run.current;
+    // "We will put a 40 x 20 m building here" in the description: the buildings go onto the largest outdoor
+    // area, once (after that the list under Your site is what counts, even when emptied).
+    const card = withWishedBuildings(cardIn);
     // "I want two archery fields" in the description sets how many units to fit (the "How many" panel still wins).
     const wished = wishedCounts(card.project.free_text, data);
     const base: EngineOptions = {

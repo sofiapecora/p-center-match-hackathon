@@ -102,11 +102,11 @@ describe("engine safety", () => {
     expect(failed.candidates.some((c) => c.sports.includes("AR"))).toBe(false);
     expect(analyze(site, data, undefined, [{ recordId: "AR-obstacles-001", status: "unknown", reason: "", siteField: "" }]).perSport.AR!.verdict).toBe("MI");
   });
-  it("outdoor sites get verdicts without a floor fitting", () => {
+  it("outdoor sites get verdicts and are fitted as open ground", () => {
     const field = { ...structuredClone(site), zones: [{ id: "O", name: "Park", kind: "outdoor_area" as const, L: 130, W: 100, setting: "outdoor" as const, stand_sides: 0 as const }] };
     const r = analyze(field, data);
-    expect(r.fitting).toBe(false);
-    expect(r.plan.halls).toEqual([]);
+    expect(r.fitting).toBe(true);
+    expect(r.plan.halls.map((h) => h.zoneId)).toEqual(["O"]);
     expect(r.perSport.PB!.verdict).toBe("NS");
     expect(r.candidates.some((c) => c.sports.length > 1)).toBe(true);
   });

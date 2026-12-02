@@ -57,6 +57,9 @@ export interface Zone {
   /** Corner points in metres for a non-rectangular space (see shape.ts). L and W are then its bounding box. */
   outline?: [number, number][] | null;
   setting: "indoor" | "outdoor" | "unknown";
+  /** Buildings planned on this area, length × width in metres. They are drawn, kept clear of, and not matched.
+   *  Undefined: not decided yet (the description may still name some); [] = none. */
+  buildings?: [number, number][] | null;
   surface?: string; water?: boolean | null;
   stand_sides: 0 | 1 | 2; stands?: string; obstacles?: string;
   field_provenance?: Record<string, Provenance>;
@@ -85,7 +88,16 @@ export interface Check { recordId: string; field: string; strength: "hard" | "so
 export interface Assessment { verdict: Verdict; checks: Check[]; notes: string[] }
 export interface SportResult { verdict: Verdict; bestZoneId: string; variantKey: string; perZone: Record<string, Assessment> }
 export interface Piece { c: string; x: number; y: number; l: number; w: number }
-export interface HallPlan { zoneId: string; fixed: Piece[]; slots: Piece[][] }
+/** A planned building where the engine put it; `asked` is the size given, larger than l × w when it had to shrink. */
+export interface PlacedBuilding { x: number; y: number; l: number; w: number; asked: [number, number] }
+/** A section of a divided space (partition walls indoors, a buffer strip outdoors) around sports kept apart. */
+export interface Section { x: number; y: number; l: number; w: number; sports: string[] }
+export interface HallPlan {
+  zoneId: string; fixed: Piece[]; slots: Piece[][];
+  buildings?: PlacedBuilding[];
+  /** Per time slot: the sections when the space is divided in that slot (fixed installations included). */
+  sections?: Section[][];
+}
 export interface Plan {
   halls: HallPlan[]; unplaced: [string, string][];
   /** Per placed sport: units on the floor and units asked for (null = as many as fit). */

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MAX_UNITS, variantOf, zoneArea, type EngineOptions, type EngineResult, type SiteCard, type Zone } from "@cpm/shared";
+import { capOf, variantOf, zoneArea, type EngineOptions, type EngineResult, type SiteCard, type Zone } from "@cpm/shared";
 import { Hall3D, type Hall3DHandle } from "../three/Hall3D.tsx";
 import { buildScene } from "../three/scene.ts";
 import { FootprintPlan, describePlan } from "./FootprintPlan.tsx";
@@ -86,7 +86,7 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
   const setCount = (c: string, n: number) => {
     const frozen = options.fillRest === "one" ? {} : Object.fromEntries(unitSports.flatMap((x) => (placedUnits[x] ? [[x, placedUnits[x]!.placed]] : [])));
     setAtMost(({ [c]: _, ...rest }) => rest);
-    onOptions({ fillRest: "one", counts: { ...frozen, ...options.counts, [c]: Math.max(0, Math.min(MAX_UNITS, n)) } });
+    onOptions({ fillRest: "one", counts: { ...frozen, ...options.counts, [c]: Math.max(0, Math.min(capOf({ data, options }, c), n)) } });
   };
   // Asked for more than any hall can take: set the number back to what fits and say so, so the
   // number shown is always what is on the plan.
@@ -203,6 +203,7 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
             const v = variantOf({ data, options }, c);
             const want = options.counts?.[c] ?? (options.fillRest === "one" ? 1 : 0), placed = placedUnits[c]?.placed ?? 0, shown = want || placed;
             const short = want > 0 && placed < want;
+            const most = capOf({ data, options }, c);
             return (
               <div key={c} className="units-row">
                 <div>
@@ -211,18 +212,18 @@ export function ModelCell({ result, site, options, slot, view, dirty, onSlot, on
                 </div>
                 <div className="tabs" role="group" aria-label={`How many ${name(c)}`}>
                   <button type="button" aria-label={`Fewer ${name(c)}`} disabled={shown <= 1} onClick={() => setCount(c, shown - 1)}>−</button>
-                  <input className="units-count" type="number" inputMode="numeric" min={1} max={MAX_UNITS} value={shown}
+                  <input className="units-count" type="number" inputMode="numeric" min={1} max={most} value={shown}
                     aria-label={`Number of ${name(c)} (${v.name})`}
                     onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1) setCount(c, n); }}
                     onFocus={(e) => e.target.select()} />
-                  <button type="button" aria-label={`More ${name(c)}`} disabled={shown >= MAX_UNITS || atMost[c] === shown}
-                    title={shown >= MAX_UNITS ? `At most ${MAX_UNITS} per sport` : atMost[c] === shown ? "No more fit with the current halls" : undefined}
+                  <button type="button" aria-label={`More ${name(c)}`} disabled={shown >= most || atMost[c] === shown}
+                    title={shown >= most ? `At most ${most} of this size` : atMost[c] === shown ? "No more fit with the current halls" : undefined}
                     onClick={() => setCount(c, shown + 1)}>+</button>
                   <button type="button" aria-pressed={!want} onClick={() => setCount(c, 0)}>Auto</button>
                 </div>
                 <span className={`small units-status${short ? " short" : ""}`}>{want ? "" : "Auto: "}{unitStatus(c)}</span>
                 {atMost[c] === shown && <span className="small units-status short" role="status">That is the most that fits with the current halls and settings ({shown}). Free floor elsewhere, a larger hall or fewer of another sport would make room.</span>}
-                {shown >= MAX_UNITS && atMost[c] !== shown && <span className="small units-status" role="status">{MAX_UNITS} is the most per sport.</span>}
+                {shown >= most && atMost[c] !== shown && <span className="small units-status" role="status">{most} is the most for a {v.rect_m[0]} × {v.rect_m[1]} m unit: larger footprints have a lower limit.</span>}
               </div>
             );
           })}

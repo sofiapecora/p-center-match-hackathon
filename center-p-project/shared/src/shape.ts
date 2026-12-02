@@ -77,22 +77,28 @@ export function block(m: Mask, taken: Uint8Array, x: number, y: number, l: numbe
  * Every position where an l × w rectangle (as given, not turned) fits on free, untaken floor.
  * Positions are cell corners, in metres.
  */
-export function spots(m: Mask, l: number, w: number, taken?: Uint8Array): { x: number; y: number }[] {
+export function spots(m: Mask, l: number, w: number, taken?: Uint8Array, firstOnly = false): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  eachSpot(m, l, w, taken, (x, y) => { out.push({ x, y }); return firstOnly; });
+  return out;
+}
+
+/** Calls `visit` for every position where an l × w rectangle fits (as in `spots`), without building a list;
+ *  `visit` returns true to stop. */
+export function eachSpot(m: Mask, l: number, w: number, taken: Uint8Array | undefined, visit: (x: number, y: number) => boolean | void): void {
   const cl = cells(m, l), cw = cells(m, w);
-  if (cl > m.nx || cw > m.ny) return [];
+  if (cl > m.nx || cw > m.ny) return;
   const W1 = m.nx + 1;
   const sum = new Int32Array(W1 * (m.ny + 1));
   for (let j = 0; j < m.ny; j++) for (let i = 0; i < m.nx; i++) {
     const k = j * m.nx + i, ok = m.free[k] && !(taken && taken[k]) ? 1 : 0;
     sum[(j + 1) * W1 + i + 1] = ok + sum[j * W1 + i + 1]! + sum[(j + 1) * W1 + i]! - sum[j * W1 + i]!;
   }
-  const out: { x: number; y: number }[] = [];
   const need = cl * cw;
   for (let j = 0; j + cw <= m.ny; j++) for (let i = 0; i + cl <= m.nx; i++) {
     const s = sum[(j + cw) * W1 + i + cl]! - sum[j * W1 + i + cl]! - sum[(j + cw) * W1 + i]! + sum[j * W1 + i]!;
-    if (s === need) out.push({ x: i * m.cell, y: j * m.cell });
+    if (s === need && visit(i * m.cell, j * m.cell)) return;
   }
-  return out;
 }
 
 /** Whether an a × b rectangle fits inside the outline in either orientation, square to its axes. */
@@ -104,11 +110,59 @@ export function rectFitsOutline(outline: readonly Pt[], need: readonly number[])
 
 /** Longest straight clear run along either axis, in metres. */
 export function maxClearLength(outline: readonly Pt[]): number {
-  const m = rasterize(outline);
+  return clearRun(rasterize(outline));
+}
+
+/** Longest straight run of free cells along either axis of a grid, in metres. */
+export function clearRun(m: Mask, taken?: Uint8Array): number {
+  const ok = (k: number) => m.free[k] && !(taken && taken[k]);
   let best = 0;
-  for (let j = 0; j < m.ny; j++) { let run = 0; for (let i = 0; i < m.nx; i++) { run = m.free[j * m.nx + i] ? run + 1 : 0; best = Math.max(best, run); } }
-  for (let i = 0; i < m.nx; i++) { let run = 0; for (let j = 0; j < m.ny; j++) { run = m.free[j * m.nx + i] ? run + 1 : 0; best = Math.max(best, run); } }
+  for (let j = 0; j < m.ny; j++) { let run = 0; for (let i = 0; i < m.nx; i++) { run = ok(j * m.nx + i) ? run + 1 : 0; best = Math.max(best, run); } }
+  for (let i = 0; i < m.nx; i++) { let run = 0; for (let j = 0; j < m.ny; j++) { run = ok(j * m.nx + i) ? run + 1 : 0; best = Math.max(best, run); } }
   return best * m.cell;
+}
+
+/** Free floor of a grid in square metres. */
+export function freeArea(m: Mask, taken?: Uint8Array): number {
+  let n = 0;
+  for (let k = 0; k < m.free.length; k++) if (m.free[k] && !(taken && taken[k])) n++;
+  return n * m.cell * m.cell;
+}
+
+/**
+ * The largest free axis-aligned rectangle on a grid (row histograms with a stack), in metres.
+ * Null when no cell is free.
+ */
+export function largestFreeRect(m: Mask, taken?: Uint8Array): { x: number; y: number; l: number; w: number } | null {
+  const heights = new Int32Array(m.nx);
+  let best: { i: number; j: number; cl: number; cw: number } | null = null;
+  for (let j = 0; j < m.ny; j++) {
+    for (let i = 0; i < m.nx; i++) { const k = j * m.nx + i; heights[i] = m.free[k] && !(taken && taken[k]) ? heights[i]! + 1 : 0; }
+    const stack: number[] = [];
+    for (let i = 0; i <= m.nx; i++) {
+      const h = i < m.nx ? heights[i]! : 0;
+      while (stack.length && heights[stack[stack.length - 1]!]! >= h) {
+        const top = stack.pop()!, height = heights[top]!;
+        const left = stack.length ? stack[stack.length - 1]! + 1 : 0, width = i - left;
+        if (height && (!best || width * height > best.cl * best.cw)) best = { i: left, j: j - height + 1, cl: width, cw: height };
+      }
+      stack.push(i);
+    }
+  }
+  return best && { x: best.i * m.cell, y: best.j * m.cell, l: best.cl * m.cell, w: best.cw * m.cell };
+}
+
+/** Is an l × w rectangle at x, y (metres) entirely on free, untaken cells? */
+export function freeAt(m: Mask, x: number, y: number, l: number, w: number, taken?: Uint8Array): boolean {
+  if (x < -1e-9 || y < -1e-9) return false;
+  const i0 = Math.round(x / m.cell), j0 = Math.round(y / m.cell);
+  const cl = Math.ceil(l / m.cell - 1e-9), cw = Math.ceil(w / m.cell - 1e-9);
+  if (i0 + cl > m.nx || j0 + cw > m.ny) return false;
+  for (let j = j0; j < j0 + cw; j++) for (let i = i0; i < i0 + cl; i++) {
+    const k = j * m.nx + i;
+    if (!m.free[k] || (taken && taken[k])) return false;
+  }
+  return true;
 }
 
 /** Ready-made outlines for the drawing tool, sized from a bounding box. */

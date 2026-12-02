@@ -1,5 +1,6 @@
 import type { Check, Rec, Zone } from "../types.ts";
-import { maxClearLength, outlineOf, polygonArea, rectFitsOutline } from "../shape.ts";
+import { clearRun, maxClearLength, outlineOf, polygonArea, rectFitsOutline, spots } from "../shape.ts";
+import { hasBuildings, zoneFloor } from "../buildings.ts";
 
 export function fits(need: readonly number[], L: number, W: number): boolean {
   const [a, b] = [...need].sort((x, y) => y - x) as [number, number];
@@ -23,7 +24,10 @@ export function testGate(r: Rec, z: Zone): Check | null {
   const hasRect = z.L != null && z.W != null;
   const outline = outlineOf(z);
   const shape = outline ? ` (${outline.length}-corner outline)` : "";
-  const area = zoneArea(z);
+  // Planned buildings are not matched: the sports get the floor around them.
+  const built = hasRect && hasBuildings(z) ? zoneFloor(z) : null;
+  const less = built ? ` less ${built.buildings.length} building${built.buildings.length === 1 ? "" : "s"}` : "";
+  const area = built && zoneArea(z) != null ? Math.max(0, zoneArea(z)! - built.blocked) : zoneArea(z);
   let res: Check["result"];
   let site: string;
   switch (g.site_field) {
@@ -37,16 +41,23 @@ export function testGate(r: Rec, z: Zone): Check | null {
       break;
     case "clear_rectangle_m":
       // An outline is tested cell by cell: the free rectangle must lie wholly on its floor.
-      res = outline ? (rectFitsOutline(outline, g.value as number[]) ? "pass" : "fail")
+      if (built) {
+        const [a, b] = g.value as number[];
+        res = spots(built.mask, a!, b!, undefined, true).length || spots(built.mask, b!, a!, undefined, true).length ? "pass" : "fail";
+      } else res = outline ? (rectFitsOutline(outline, g.value as number[]) ? "pass" : "fail")
         : !hasRect ? "unknown" : fits(g.value as number[], z.L!, z.W!) ? "pass" : "fail";
-      site = outline ? `${z.L} × ${z.W} m box${shape}` : hasRect ? `${z.L} × ${z.W} m` : "unknown";
+      site = outline ? `${z.L} × ${z.W} m box${shape}${less}` : hasRect ? `${z.L} × ${z.W} m${less}` : "unknown";
       break;
     case "usable_area_m2":
       res = area == null ? "unknown" : area >= num ? "pass" : "fail";
-      site = area == null ? "unknown" : `${Math.round(area)} m²`;
+      site = area == null ? "unknown" : `${Math.round(area)} m²${built ? " free" : ""}`;
       break;
     case "max_clear_length_m":
-      if (outline) {
+      if (built) {
+        const run = clearRun(built.mask);
+        res = run >= num ? "pass" : "fail";
+        site = `${run} m${less}`;
+      } else if (outline) {
         const run = maxClearLength(outline);
         res = run >= num ? "pass" : "fail";
         site = `${run} m${shape}`;

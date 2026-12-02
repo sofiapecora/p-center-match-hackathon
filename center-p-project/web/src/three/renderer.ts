@@ -6,6 +6,8 @@ import type { Scene, SceneItem, SceneZone } from "./scene.ts";
 import { pointInPolygon } from "@cpm/shared";
 
 const FOV = (40 * Math.PI) / 180, NEAR = 0.3;
+/** Drawn height of a planned building (its real height is not part of the input). */
+const BUILDING_H = 5;
 const LIGHT = norm([-0.42, 0.85, -0.3]);
 const MONO = 'proxima-nova, Arial, Helvetica, sans-serif';
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -86,7 +88,7 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
   }
 
   function buildHallStatic(h: Hall) {
-    const key = [h.L.toFixed(2), h.W.toFixed(2), h.z.standSides, h.x0.toFixed(2), h.zFloor.toFixed(2), JSON.stringify(h.z.outline ?? null)].join("|");
+    const key = [h.L.toFixed(2), h.W.toFixed(2), h.z.standSides, h.x0.toFixed(2), h.zFloor.toFixed(2), JSON.stringify(h.z.outline ?? null), JSON.stringify(h.z.buildings), JSON.stringify(h.z.sections)].join("|");
     if (h.cacheKey === key) return;
     h.cacheKey = key;
     const b = makeBuilder(false, 1, 1, null);
@@ -114,6 +116,17 @@ export function createRenderer(canvas: HTMLCanvasElement, events: RendererEvents
     };
     if (h.z.standSides >= 1) stand(-1, zf);
     if (h.z.standSides >= 2) stand(1, zf + h.W);
+    // Sections of a divided space: their boundary on the floor (partition walls indoors, buffer strips outdoors).
+    const sx = h.L / (h.z.L || 1), sz = h.W / (h.z.W || 1);
+    for (const s of h.z.sections) {
+      const ax = x0 + s.x * sx, az = zf + s.y * sz, bx = ax + s.l * sx, bz = az + s.w * sz;
+      b.line([[ax, 0.03, az], [bx, 0.03, az], [bx, 0.03, bz], [ax, 0.03, bz], [ax, 0.03, az]], pal.mute, 1.4, { layer: 1, ord: 0.8, a: 0.9, dash: [8, 4, 2, 4] });
+    }
+    // Planned buildings: plain blocks, not matched. Their height is not known, so they are drawn low and flat-topped.
+    for (const g of h.z.buildings) {
+      b.box(x0 + g.x * sx, 0, zf + g.y * sz, g.l * sx, BUILDING_H, g.w * sz, mix(slab, paper, 0.42), {});
+      b.text(x0 + (g.x + g.l / 2) * sx, BUILDING_H + 1, zf + (g.y + g.w / 2) * sz, `Building ${g.l} × ${g.w} m`, pal.line, { size: 13, tag: true });
+    }
     h.faces = b.out;
   }
 

@@ -7,3 +7,4 @@ export * from "./fallback.ts";
 export * from "./sitecard.ts";
 export * from "./shape.ts";
 export * from "./wishes.ts";
+export * from "./buildings.ts";
