@@ -61,3 +61,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the planned architecture.
 ## Requirements
 
 - Python 3.14 or newer (set by `requires-python` in `pyproject.toml`). uv downloads it automatically if it is not installed.
+
+## Demo
+
+[Watch the demo video](docs/demo.mp4)
